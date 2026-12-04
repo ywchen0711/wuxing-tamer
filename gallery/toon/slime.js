@@ -1,533 +1,554 @@
-// The slime family in cartoon 3D (filled in from the paintings).
+// The slime family in cartoon 3D, built from the paintings in the hero style (sharp eyes, toothy grins).
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, outline, flat, INK, part, G, eye, arc, slab, smoothShape, hop, waddle, blink } from '../toonkit.js';
 
-// ---- helpers shared by the slimes ----
-// the same three-tone ramp as the kit, for bodies coloured per vertex (patches, cracks, rainbow sheen)
-const ramp = (() => {
-  const d = new Uint8Array([95, 95, 95, 255, 178, 178, 178, 255, 255, 255, 255, 255]);
-  const t = new THREE.DataTexture(d, 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
-})();
-const vcMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
-function vpart(parent, g, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], ol = 0.026 } = {}) {
-  const m = new THREE.Mesh(g, vcMat);
-  m.position.set(...p); m.rotation.set(...r); m.scale.set(...s); m.castShadow = true;
-  if (ol) outline(m, ol);
-  parent.add(m); return m;
+// ---- local helpers: blob bodies, marks stuck onto a curved surface (eyes, grins, patches), thin smooth slabs ----
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// a jelly blob: a sphere squashed flat underneath and spread at the base; at(dir) gives a point on its skin
+function blob({ ax = 0.7, ay = 0.6, az = 0.65, flat: fl = 0.55, spread = 0.15, noise = 0, lobes = 0, lobeAmt = 0, peak = 0, seed = 1 } = {}) {
+  const def = (v) => {
+    let y = v.y; const th = Math.atan2(v.z, v.x);
+    const r = 1 + noise * Math.sin(v.x * 5 + seed) * Math.cos(v.z * 4 + v.y * 3 + seed) + lobeAmt * Math.sin(lobes * th + seed) * (1 - Math.abs(y));
+    let x = v.x * r, z = v.z * r;
+    if (y < 0) { const k = 1 + spread * -y; x *= k; z *= k; y *= fl; }
+    else if (peak) { const k = 1 - peak * y * 0.7; x *= k; z *= k; }
+    return V(x * ax, y * ay, z * az);
+  };
+  const g = new THREE.SphereGeometry(1, 56, 40), pa = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const d = def(v); pa.setXYZ(i, d.x, d.y, d.z); }
+  g.computeVertexNormals();
+  g.userData.at = (x, y, z) => def(V(x, y, z).normalize());
+  g.userData.base = ay * fl;
+  return g;
 }
-const _c2 = new THREE.Color();
-const cl = (t) => Math.max(0, Math.min(1, t));
-const mixC = (c, a, b, t) => c.set(a).lerp(_c2.set(b), cl(t));
-// colour every vertex: fn(x, y, z, nx, ny, nz, color)
-function paint(g, fn) {
-  const pa = g.attributes.position, no = g.attributes.normal, a = new Float32Array(pa.count * 3), c = new THREE.Color();
-  for (let i = 0; i < pa.count; i++) {
-    fn(pa.getX(i), pa.getY(i), pa.getZ(i), no.getX(i), no.getY(i), no.getZ(i), c);
-    a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+const _rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+let _last = 0;
+// the depth of the target's skin at (x, y) of frame fr, looking along -z of that frame
+function surf(target, fr, x, y) {
+  fr.updateWorldMatrix(true, false); target.updateWorldMatrix(true, false);
+  _o.set(x, y, 6); fr.localToWorld(_o); _d.set(x, y, -6); fr.localToWorld(_d); _d.sub(_o).normalize();
+  _rc.set(_o, _d); const h = _rc.intersectObject(target, false)[0];
+  if (!h) return _last;
+  _last = fr.worldToLocal(h.point).z; return _last;
 }
-// a jelly blob standing on y=0, h tall; it spreads at the bottom (flare) and can have a drippy hem (drip)
-function blob(B) {
-  const { rx, h, rz, flare = 0.25, wob = 0.04, top = 0.65, drip = 0, seg = 72 } = B;
-  const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.6)), pa = g.attributes.position, v = new THREE.Vector3(), lo = 1 - top;
-  for (let i = 0; i < pa.count; i++) {
-    v.fromBufferAttribute(pa, i);
-    const y = v.y, ang = Math.atan2(v.z, v.x);
-    const sp = (1 + flare * Math.max(0, -y) + wob * Math.sin(v.x * 5) * Math.cos(v.z * 4) * (1 - Math.abs(y))) * (1 + drip * Math.sin(ang * 7) * Math.max(0, -y - 0.2));
-    pa.setXYZ(i, v.x * rx * sp, (y > 0 ? y * top : y * lo) * h + lo * h, v.z * rz * sp);
+// a frame turned around y, to stick marks on the side or back
+function frame(F, ry = 0) { const g = new THREE.Group(); g.rotation.y = ry; F.add(g); return g; }
+// a pivot on the skin at (x, y), for marks that blink or move
+function pivot(fr, target, x, y) { const g = new THREE.Group(); g.userData.pivot = 1; g.position.set(x, y, surf(target, fr, x, y)); fr.add(g); return g; }
+// a flat mark (outline points in the frame) laid onto the target's skin as a finely cut sheet, so it hugs the curve;
+// ol > 0 lays an ink border of that width under it
+function sheet(pts, th = 0.03) {
+  const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), 4);
+  const idx = g.index.array, pa = g.attributes.position; let tri = [];
+  for (let i = 0; i < idx.length; i += 3) tri.push([0, 1, 2].map((k) => [pa.getX(idx[i + k]), pa.getY(idx[i + k])]));
+  for (let pass = 0; pass < 6; pass++) {
+    const nx = []; let split = false;
+    for (const [a, b, c] of tri) {
+      const e = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
+      if (e <= th) { nx.push([a, b, c]); continue; }
+      split = true; const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
+      nx.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+    }
+    tri = nx; if (!split) break;
   }
+  const pos = new Float32Array(tri.length * 9); let o = 0;
+  for (const t of tri) for (const p of t) { pos[o++] = p[0]; pos[o++] = p[1]; pos[o++] = 0; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); return out;
+}
+function grow(pts, w) {   // the outline pushed outward by w
+  let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const sg = area > 0 ? 1 : -1;
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const n = Math.hypot(tx, ty) || 1; tx /= n; ty /= n;
+    return [p[0] + ty * w * sg, p[1] - tx * w * sg];
+  });
+}
+function dec(h, target, pts, color, { lift = 0, ol = 0, unlit = true, depth, bevel } = {}) {
+  const fr = h.userData.pivot ? h.parent : h, off = h.userData.pivot ? h.position : V(0, 0, 0);
+  const lay = (P, col, L) => {
+    let g = sheet(P); g = mergeVertices(g);
+    const pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i); pa.setXYZ(i, x - off.x, y - off.y, surf(target, fr, x, y) + L + 0.006 - off.z); }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, unlit ? flat(col) : toon(col)); h.add(m); return m;
+  };
+  if (ol) lay(grow(pts, ol === true ? 0.014 : ol >= 0.1 ? 0.016 : ol), INK, lift);
+  return lay(pts, color, lift + 0.003);
+}
+const ell = (rw, rh, ox, oy, n = 36) => { const p = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; p.push([ox + rw * Math.cos(a), oy + rh * Math.sin(a)]); } return p; };
+// a polyline thickened into a strip (ink lines, brows)
+function strip(pl, w0, w1 = w0) {
+  const L = [], R = [];
+  for (let i = 0; i < pl.length; i++) {
+    const a = pl[Math.max(0, i - 1)], b = pl[Math.min(pl.length - 1, i + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const n = Math.hypot(tx, ty) || 1; tx /= n; ty /= n;
+    const w = (w0 + (w1 - w0) * (i / (pl.length - 1))) / 2;
+    L.push([pl[i][0] - ty * w, pl[i][1] + tx * w]); R.push([pl[i][0] + ty * w, pl[i][1] - tx * w]);
+  }
+  return L.concat(R.reverse());
+}
+// a sharp hero eye: an almond of white cut flat by a slanting brow line, iris, pupil, glint, and a thick brow
+function sharpEye(F, target, x, y, side, o = {}) {
+  const { w = 0.14, h = 0.12, slope = 0.7, cut = 0.45, white = '#ffffff', iris = null, irisR = 0.6, pupil = INK, pr = 0.32, lx = -side * 0.25, ly = 0, brow = true, browW = 0.04, glint = true } = o;
+  const pv = pivot(F, target, x, y);
+  const lineY = (px) => y + h * (cut - slope * ((px - x) * -side) / w);
+  const clip = (pts, m = 0) => pts.map(([px, py]) => [px, Math.min(py, lineY(px) - m)]);
+  dec(pv, target, clip(ell(w, h, x, y)), white, { depth: 0.02, ol: 0.2 });
+  const ix = x + lx * w, iy = y + ly * h;
+  if (iris) dec(pv, target, clip(ell(w * irisR, h * irisR * 1.1, ix, iy), 0.006), iris, { lift: 0.026, depth: 0.008 });
+  if (pr) dec(pv, target, clip(ell(w * pr, h * pr * 1.15, ix, iy), 0.008), pupil, { lift: 0.036, depth: 0.008 });
+  if (glint) dec(pv, target, ell(w * 0.13, w * 0.13, ix - w * 0.16, iy + h * 0.22, 14), '#ffffff', { lift: 0.046, depth: 0.006 });
+  if (brow) {
+    const pl = []; for (let i = 0; i <= 8; i++) { const px = x - w * 1.1 + (i / 8) * w * 2.2; pl.push([px, lineY(px) + browW * 0.35]); }
+    if (side > 0) pl.reverse();   // from the outer end to the inner end, thicker inside
+    dec(F, target, strip(pl, browW * 0.5, browW * 1.3), INK, { lift: 0.004, depth: 0.02 });
+  }
+  return pv;
+}
+// a grin: flat white teeth with ink lines, or a dark mouth with sharp white teeth
+function grin(F, target, cx, cy, w, o = {}) {
+  const { up = 0.06, dn = 0.13, teeth = 'flat', inside = '#ffffff', mouth = '#4a1418', n = 5, gold = -1, tl = 0.5, lift: L = 0 } = o;
+  const top = (t) => cy + up * t * t, bot = (t) => cy + up * t * t - dn * Math.pow(1 - t * t, 0.7);
+  const pts = [], N = 24;
+  for (let i = 0; i <= N; i++) { const t = -1 + (2 * i) / N; pts.push([cx + w * t, top(t)]); }
+  for (let i = N - 1; i > 0; i--) { const t = -1 + (2 * i) / N; pts.push([cx + w * t, bot(t)]); }
+  if (teeth === 'flat') {
+    dec(F, target, pts, inside, { lift: L, depth: 0.016, ol: 0.2 });
+    const mid = (t) => top(t) - dn * 0.5 * Math.pow(1 - t * t, 0.7);
+    const ml = []; for (let i = 0; i <= 16; i++) { const t = -0.92 + (1.84 * i) / 16; ml.push([cx + w * t, mid(t)]); }
+    dec(F, target, strip(ml, 0.012), INK, { lift: L + 0.02, depth: 0.006 });
+    for (let i = 1; i < n; i++) {
+      const t = -1 + (2 * i) / n;
+      dec(F, target, strip([[cx + w * t, top(t) - 0.004], [cx + w * t, mid(t)]], 0.011), INK, { lift: L + 0.02, depth: 0.006 });
+      const t2 = t + 1 / n; if (t2 < 0.9) dec(F, target, strip([[cx + w * t2, mid(t2)], [cx + w * t2, bot(t2) + 0.004]], 0.011), INK, { lift: L + 0.02, depth: 0.006 });
+    }
+  } else {
+    dec(F, target, pts, mouth, { lift: L, depth: 0.016, ol: 0.2 });
+    for (let i = 0; i < n; i++) {
+      const hw = 1 / n, t = -1 + hw + 2 * hw * i, a = t - hw * 0.9, b = t + hw * 0.9, len = dn * tl * Math.pow(1 - t * t * 0.8, 0.5);
+      dec(F, target, [[cx + w * a, top(a) + 0.006], [cx + w * b, top(b) + 0.006], [cx + w * t, top(t) - len]], i === gold ? '#e8b838' : inside, { lift: L + 0.02, depth: 0.006 });
+      if (i < n - 1) { const t2 = t + hw, a2 = t2 - hw * 0.8, b2 = t2 + hw * 0.8, l2 = len * 0.85;
+        dec(F, target, [[cx + w * a2, bot(a2) - 0.006], [cx + w * t2, bot(t2) + l2], [cx + w * b2, bot(b2) - 0.006]], inside, { lift: L + 0.02, depth: 0.006 }); }
+    }
+  }
+}
+// a thin slab with smoothed normals, so its outline does not break
+function slab2(points, depth = 0.04) {
+  const sh = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  let g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 8 });
+  g.translate(0, 0, -depth / 2); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g); g.computeVertexNormals();
+  return g;
+}
+function tube(parent, pts, r, color, { r1 = r, seg = 30, ol = 0.02, p = [0, 0, 0] } = {}) {
+  const c = new THREE.CatmullRomCurve3(pts.map((a) => V(...a)));
+  const g = new THREE.TubeGeometry(c, seg, 1, 10), pa = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    c.getPointAt(i / seg, q); const rr = r + (r1 - r) * (i / seg);
+    for (let j = 0; j <= 10; j++) { const k = i * 11 + j; v.fromBufferAttribute(pa, k).sub(q).multiplyScalar(rr).add(q); pa.setXYZ(k, v.x, v.y, v.z); }
+  }
+  const m = new THREE.Mesh(g, toon(color)); m.position.set(...p); m.castShadow = true; if (ol) outline(m, ol); parent.add(m);
+  part(m, G.ball, color, { p: pts[0], s: [r, r, r], ol: 0 });
+  return m;
+}
+// a lumpy ice / rock chunk
+function chunk(seed, amt = 0.22) {
+  let g = new THREE.IcosahedronGeometry(1, 1); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+  const pa = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); v.multiplyScalar(1 + amt * Math.sin(i * 12.9898 + seed * 78.233) * 0.9); pa.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return g;
 }
-// where the blob's front surface is at (x, y)
-function surfZ(B, x, y) {
-  const { rx, h, rz, flare = 0.25, top = 0.65 } = B, lo = 1 - top;
-  const yn = y >= lo * h ? (y - lo * h) / (top * h) : (y - lo * h) / (lo * h);
-  const sp = 1 + flare * Math.max(0, -yn), c2 = Math.max(0, 1 - yn * yn), xn = x / (rx * sp);
-  return rz * sp * Math.sqrt(Math.max(0, c2 - xn * xn));
-}
-// a group sitting on the blob's front at (x, y), turned to face out along the surface (found by a ray onto B.mesh)
-const _ray = new THREE.Raycaster();
-function onSurf(parent, B, x, y, push = 0.01) {
-  const g = new THREE.Group(); parent.add(g);
-  let p, n;
-  if (B.mesh) {
-    B.mesh.updateMatrixWorld(true);
-    _ray.set(new THREE.Vector3(x, y, 9).add(B.mesh.position), new THREE.Vector3(0, 0, -1));
-    const hit = _ray.intersectObject(B.mesh, false)[0];
-    if (hit) { p = hit.point.sub(B.mesh.position); n = hit.face.normal.clone(); }
-  }
-  if (!p) {
-    const z = surfZ(B, x, y), e = 0.02;
-    const dx = (surfZ(B, x + e, y) - surfZ(B, x - e, y)) / (2 * e), dy = (surfZ(B, x, y + e) - surfZ(B, x, y - e)) / (2 * e);
-    p = new THREE.Vector3(x, y, z); n = new THREE.Vector3(-dx, -dy, 1).normalize();
-  }
-  g.position.copy(p).addScaledVector(n, push);
-  g.lookAt(g.position.clone().add(n));
-  return g;
-}
-// white shine marks
-const shine = (parent, B, x, y, sx, sy, color = '#ffffff') => { const g = onSurf(parent, B, x, y, 0); part(g, G.ballLo, color, { s: [sx, sy, 0.02], ol: 0, unlit: true }); return g; };
-// an oval eye: outlined white (or coloured) oval, an iris, a pupil, a glint
-function ovalEye(parent, w, h, { white = '#ffffff', iris, irisLo, pupil = INK, pr = 0.55, ol = 0.3, glint = true } = {}) {
-  const g = new THREE.Group(); parent.add(g);
-  part(g, G.ballLo, white, { s: [w, h, 0.03], ol, unlit: true });
-  if (iris) part(g, G.ballLo, iris, { p: [0, -h * 0.1, 0.012], s: [w * 0.85, h * 0.8, 0.02], ol: 0, unlit: true });
-  if (irisLo) part(g, G.ballLo, irisLo, { p: [0, -h * 0.4, 0.02], s: [w * 0.6, h * 0.35, 0.02], ol: 0, unlit: true });
-  if (pupil) part(g, G.ballLo, pupil, { p: [0, -h * 0.05, 0.025], s: [w * pr, h * pr, 0.02], ol: 0, unlit: true });
-  if (glint) part(g, G.ballLo, '#ffffff', { p: [-w * 0.25, h * 0.35, 0.035], s: [w * 0.3, w * 0.3, 0.01], ol: 0, unlit: true });
-  return g;
-}
-// a flame: two crossed flat tongues of fire with a curled tip, a bright heart on each face
-const FLAME_PTS = smoothShape([[0, 0], [0.26, 0.05], [0.36, 0.22], [0.3, 0.45], [0.2, 0.62], [0.22, 0.8], [0.32, 1.0], [0.1, 0.9], [-0.02, 0.72], [-0.12, 0.62], [-0.16, 0.74], [-0.24, 0.5], [-0.34, 0.3], [-0.28, 0.08]], 5);
-const FLAME_O = slab(FLAME_PTS, 0.1), FLAME_I = slab(FLAME_PTS.map(([x, y]) => [x * 0.55, y * 0.5]), 0.02);
-function flame(parent, p, s, outer = '#f07a24', inner = '#ffd447') {
-  const f = new THREE.Group(); f.position.set(...p); f.scale.setScalar(s); parent.add(f);
-  for (const ry of [0, Math.PI / 2]) {
-    const q = new THREE.Group(); q.rotation.y = ry; f.add(q);
-    part(q, FLAME_O, outer, { ol: 0.2 });
-    for (const z of [-0.075, 0.075]) part(q, FLAME_I, inner, { p: [0.01, 0.02, z], ol: 0, unlit: true });
-  }
-  return f;
-}
-// a thin ink line through points (zigzag mouths)
-function inkLine(parent, pts, r = 0.014, color = INK) {
-  const path = new THREE.CurvePath();
-  for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(...pts[i]), new THREE.Vector3(...pts[i + 1])));
-  const m = new THREE.Mesh(new THREE.TubeGeometry(path, pts.length * 6, r, 6), flat(color)); parent.add(m); return m;
-}
-// a ground puddle
-const puddle = (parent, rx, rz, color, y = 0.012) => part(parent, G.cyl, color, { p: [0, y, 0], s: [rx, 0.02, rz], ol: 0.05 });
-const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+const flamePts = smoothShape([[-0.09, 0], [0.09, 0], [0.13, 0.16], [0.05, 0.3], [0.13, 0.46], [0.1, 0.62], [0.02, 0.78], [-0.01, 0.6], [-0.08, 0.44], [-0.02, 0.32], [-0.13, 0.16]], 6);
+const fib = (n) => { const out = []; for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return out; };
 
-const S = {};
+const B = {};
 
-S.ember_jelly = () => {
+B.ember_jelly = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.82, h: 1.08, rz: 0.72, flare: 0.32, drip: 0.08 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    mixC(c, '#f39a68', '#e2562a', (y - 0.12) / 0.3);
-    if (y > 0.85 && nz < 0.6) mixC(c, '#e2562a', '#c9401f', (y - 0.85) / 0.2);
-  }));
-  for (const [x, y, sx, sy] of [[-0.55, 0.78, 0.09, 0.17], [-0.42, 0.98, 0.08, 0.05], [0.62, 0.62, 0.05, 0.1], [-0.2, 0.25, 0.14, 0.05]]) shine(body, B, x, y, sx, sy);
-  const eyes = [-1, 1].map((s) => {
-    const g = onSurf(body, B, s * 0.28, 0.66);
-    const e = ovalEye(g, 0.1, 0.16, { white: '#fff4ec', iris: null, pupil: null, glint: false });
-    part(e, G.ballLo, '#f6c4a2', { p: [s * 0.015, -0.06, 0.02], s: [0.06, 0.06, 0.01], ol: 0, unlit: true });
-    return e;
+  const RED = '#c8402e';
+  const g = blob({ ax: 0.8, ay: 0.7, az: 0.7, flat: 0.6, noise: 0.02 }), c = g.userData.base;
+  const skin = part(body, g, RED, { p: [0, c, 0], ol: 0.05 });
+  dec(body, skin, ell(0.13, 0.11, -0.22, 0.98), '#f2cf5a', { lift: 0.002 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.26, 0.68, s, { w: 0.2, h: 0.17, slope: 0.95, white: '#e4ecee', pr: 0.2, lx: -s * 0.5, ly: -0.1, browW: 0.045 }));
+  grin(body, skin, 0, 0.44, 0.44, { up: 0.11, dn: 0.22, n: 6 });
+  // the two wavy flames at its sides
+  const flames = [-1, 1].map((s) => {
+    const f = new THREE.Group(); f.position.set(s * 0.7, 0.42, -0.05); f.rotation.set(0, s * 0.5, -s * 0.5); f.scale.setScalar(1.45); body.add(f);
+    part(f, slab2(flamePts.map(([x, y]) => [x * s * 1.3, y]), 0.06), '#c63a26', { ol: 0.05 });
+    part(f, slab2(flamePts.map(([x, y]) => [x * s * 0.8, y * 0.8 + 0.12]), 0.03), '#f08a30', { p: [0, 0, 0.04], ol: 0 });
+    part(f, slab2(flamePts.map(([x, y]) => [x * s * 0.4, y * 0.45 + 0.32]), 0.02), '#f8d458', { p: [0, 0, 0.065], ol: 0 });
+    return f;
   });
-  const m = onSurf(body, B, 0, 0.5);
-  for (const s of [-1, 1]) arc(m, 0.035, 0.011, Math.PI, { p: [s * 0.035, 0.02, 0.01], rz: Math.PI });
-  for (const s of [-1, 1]) { const ck = onSurf(body, B, s * 0.42, 0.5); for (const [dx, dy] of [[-0.03, 0], [0.02, 0.015], [0.03, -0.02]]) part(ck, G.ballLo, '#f5c04a', { p: [dx, dy, 0], s: [0.014, 0.014, 0.01], ol: 0, unlit: true }); }
-  // the glowing ember on its head
-  const core = new THREE.Group(); core.position.set(0, 1.25, 0); body.add(core);
-  part(core, G.ball, '#c8401c', { s: [0.27, 0.24, 0.25], ol: 0.06 });
-  part(core, G.ball, '#f7a62a', { p: [0, -0.02, 0.07], s: [0.22, 0.19, 0.2], ol: 0 });
-  part(core, G.ball, '#ffd75a', { p: [0, -0.04, 0.12], s: [0.14, 0.11, 0.15], ol: 0, unlit: true });
-  part(core, G.ballLo, '#ffffff', { p: [-0.1, 0.12, 0.15], s: [0.06, 0.035, 0.03], ol: 0, unlit: true });
-  // little flames dancing round it, and a wisp drifting off
-  const flames = [[-0.36, 1.0, 0.1, 0.13], [0.38, 0.98, 0.05, 0.11], [0.12, 1.05, -0.3, 0.12], [-0.2, 1.02, -0.3, 0.1]].map(([x, y, z, s]) => flame(body, [x, y, z], s));
-  const wisp = flame(body, [-0.98, 1.1, 0.1], 0.3, '#c25838', '#e8865a'); wisp.rotation.z = 0.3;
+  // a droplet of itself floating overhead
+  const drop = new THREE.Group(); drop.position.set(-0.3, 1.38, 0.1); body.add(drop);
+  part(drop, G.ball, RED, { s: [0.09, 0.09, 0.09], ol: 0.15 });
+  part(drop, G.ball, RED, { p: [0.03, -0.17, 0], s: [0.04, 0.045, 0.04], ol: 0.15 });
+  part(drop, G.ballLo, '#f2cf5a', { p: [-0.03, 0.04, 0.07], s: [0.025, 0.025, 0.015], ol: 0, unlit: true });
   return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.5, height: 0.35 });
-    flames.forEach((f, i) => { const k = 1 + 0.25 * Math.sin(t * 12 + i * 2.1); f.scale.set(0.3 * (2 - k), 0.3 * k, 0.3); f.rotation.z = Math.sin(t * 6 + i) * 0.2; });
-    core.scale.setScalar(1 + 0.05 * Math.sin(t * 4));
-    wisp.position.y = 1.1 + Math.sin(t * 1.7) * 0.1; wisp.rotation.z = 0.3 + Math.sin(t * 3) * 0.25;
-    blink(t, eyes, 3.3);
+    const h = hop(body, t, moving, { rate: 1.6, height: 0.4 });
+    flames.forEach((f, i) => { const s = i ? 1 : -1; f.scale.set(1.45, 1.45 * (1 + 0.12 * Math.sin(t * 9 + i * 2) + h * 0.2), 1.45); f.rotation.z = -s * (0.5 + 0.1 * Math.sin(t * 6 + i)); });
+    drop.position.y = 1.38 + Math.sin(t * 2.5) * 0.06 - h * 0.15;
+    blink(t, eyes, 3.2, 0.4);
   } };
 };
 
-S.dew_jelly = () => {
+B.dew_jelly = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.85, h: 1.02, rz: 0.72, flare: 0.3 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    const d = Math.sqrt((x / 0.66) ** 2 + ((y - 0.55) / 0.46) ** 2);
-    if (z > 0.1) mixC(c, '#ee8cb6', '#5ccad6', (d - 0.8) / 0.25); else c.set('#5ccad6');
-    if (y < 0.12) mixC(c, c.getHex(), '#e88ab8', 0.35);
-    if (y > 0.9 && Math.abs(x) < 0.4) mixC(c, c.getHex(), '#f2d48a', 0.6);
-  }));
-  // the tail lobe and its droplet stalk at the back right
-  const LB = { rx: 0.42, h: 0.62, rz: 0.4, flare: 0.2 };
-  vpart(body, paint(blob(LB), (x, y, z, nx, ny, nz, c) => mixC(c, '#5ccad6', '#e88ab8', (nz + 0.2) * (y < 0.4 ? 1.2 : 0.4))), { p: [0.68, 0, -0.35] });
-  const stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.75, 0.5, -0.4], [0.82, 0.8, -0.42], [0.95, 0.98, -0.45]].map((a) => new THREE.Vector3(...a))), 16, 0.07, 10), toon('#5ccad6'));
-  outline(stalk, 0.02); body.add(stalk);
-  const drop = part(body, G.ball, '#7ed8e0', { p: [0.97, 1.08, -0.45], s: [0.11, 0.13, 0.11], ol: 0.2 });
-  for (const [x, y, sx, sy] of [[-0.5, 0.86, 0.12, 0.06], [-0.2, 1.0, 0.1, 0.04], [0.45, 0.88, 0.05, 0.05], [-0.62, 0.45, 0.04, 0.1]]) shine(body, B, x, y, sx, sy);
-  shine(body, B, 0, 0.18, 0.2, 0.04, '#f4c0d8');
-  const eyes = [-1, 1].map((s) => ovalEye(onSurf(body, B, s * 0.2, 0.62), 0.075, 0.15, { white: '#2a86c4', iris: null, irisLo: '#5fd2e6', pupil: null, ol: 0.3 }));
-  for (const s of [-1, 1]) part(onSurf(body, B, s * 0.4, 0.5), G.ballLo, '#e0508a', { s: [0.07, 0.055, 0.01], ol: 0, unlit: true });
-  // bubbles drifting up around it
-  const bubbles = [];
-  for (let i = 0; i < 5; i++) bubbles.push(part(root, G.ballLo, '#aeeaf0', { s: [0.05, 0.05, 0.05], ol: 0.3 }));
+  const TEAL = '#4cc2c4', PURP = '#8c4a82';
+  const g = blob({ ax: 0.78, ay: 0.68, az: 0.7, flat: 0.55, noise: 0.03, seed: 2 }), c = g.userData.base;
+  const skin = part(body, g, TEAL, { p: [0, c, 0], ol: 0.05 });
+  // the purple face patch and patches round the sides, the white sheen on top
+  dec(body, skin, smoothShape([[-0.6, 0.5], [-0.42, 0.9], [-0.05, 0.98], [0.3, 0.92], [0.5, 0.62], [0.42, 0.3], [0.05, 0.2], [-0.45, 0.24]], 6), PURP, { lift: 0 , depth: 0.01 });
+  for (const ry of [1.6, Math.PI, -1.7]) dec(frame(body, ry), skin, smoothShape([[-0.35, 0.3], [-0.2, 0.7], [0.2, 0.75], [0.35, 0.45], [0.1, 0.2]], 6), PURP, { depth: 0.01 });
+  dec(body, skin, ell(0.1, 0.05, -0.5, 0.86, 14), '#d8f6f2', { lift: 0.01 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.18, 0.72, s, { w: 0.12, h: 0.16, slope: 0, cut: 2, white: '#d8f4f2', iris: '#2fa0a8', irisR: 0.72, pupil: '#123c48', pr: 0.36, lx: 0.05, ly: 0.2, brow: false }));
+  grin(body, skin, 0, 0.44, 0.36, { up: 0.1, dn: 0.18, n: 5 });
+  // bubbles rising round it
+  const bubbles = [[-0.4, 1.35, 0.1, 0.12], [-0.1, 1.6, -0.1, 0.08], [0.55, 1.25, -0.2, 0.13], [0.3, 1.5, 0.2, 0.07]].map(([x, y, z, r], i) => {
+    const b = part(root, G.ball, '#7ad8d8', { p: [x, y, z], s: [r, r * 1.1, r], ol: 0.15 });
+    part(b, G.ballLo, '#ffffff', { p: [-0.35, 0.4, 0.6], s: [0.25, 0.25, 0.15], ol: 0, unlit: true });
+    return [b, x, y, i];
+  });
   return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.4, height: 0.3 });
-    bubbles.forEach((b, i) => {
-      const ph = (t * 0.35 + i / 5) % 1, a = i * 1.3 + t * 0.4;
-      b.position.set(Math.cos(a) * 0.95, 0.2 + ph * 1.4, Math.sin(a) * 0.7 + 0.15);
-      b.scale.setScalar(0.03 + 0.04 * Math.sin(ph * Math.PI));
-    });
-    drop.position.y = 1.08 + Math.sin(t * 3) * 0.03;
-    blink(t, eyes, 3.5, 0.4);
-  } };
-};
-
-S.moss_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.92, h: 1.0, rz: 0.78, flare: 0.3, wob: 0.06 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    mixC(c, '#9cbc5e', '#b8cc72', (y - 0.2) / 0.6);
-    const n = Math.sin(x * 3.2 + 1.3) * Math.cos(z * 2.7 - 0.5) + Math.sin(y * 5 + x * 2) * 0.6 + x * 0.9 - z * 0.3;
-    if (n > 0.75 || (y > 0.8 && Math.sin(x * 6 + z * 3) > 0.1)) c.set('#8a6a3c');
-    else if (n > 0.6) c.set('#a8a24a');
-  }));
-  // moss spots and tiny white flowers
-  for (const [x, y, r] of [[0.12, 0.72, 0.13], [-0.55, 0.88, 0.06], [0.68, 0.48, 0.07]]) part(onSurf(body, B, x, y, 0.005), G.ballLo, '#8e9a3c', { s: [r, r, 0.025], ol: 0.3 });
-  for (const [x, y] of [[0.42, 0.25], [0.62, 0.32], [-0.7, 0.3]]) {
-    const f = onSurf(body, B, x, y, 0.01);
-    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; part(f, G.ballLo, '#ffffff', { p: [Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0], s: [0.028, 0.028, 0.012], ol: 0.3 }); }
-    part(f, G.ballLo, '#e8c95a', { p: [0, 0, 0.012], s: [0.018, 0.018, 0.01], ol: 0, unlit: true });
-  }
-  shine(body, B, -0.6, 0.62, 0.05, 0.16); shine(body, B, -0.35, 0.92, 0.1, 0.04);
-  const eyes = [-1, 1].map((s) => ovalEye(onSurf(body, B, s * 0.36, 0.5), 0.1, 0.12, { white: '#5a2c1c', pupil: null, irisLo: '#8a4a32', ol: 0.3 }));
-  for (const s of [-1, 1]) part(onSurf(body, B, s * 0.48, 0.38), G.ballLo, '#f0a8a0', { s: [0.07, 0.04, 0.01], ol: 0, unlit: true });
-  // the leafy sprout on its head
-  const sprout = new THREE.Group(); sprout.position.set(-0.05, 0.98, 0); body.add(sprout);
-  const leafPts = smoothShape([[0, 0], [0.12, 0.08], [0.2, 0.22], [0.16, 0.36], [0, 0.42], [-0.16, 0.36], [-0.2, 0.22], [-0.12, 0.08]], 6);
-  const leafG = slab(leafPts, 0.03);
-  for (let [a, tilt, s] of [[0.3, 0.9, 1], [2.1, 0.8, 1.1], [3.6, 0.9, 0.9], [5.0, 0.7, 1.05], [1.2, 0.3, 0.8]]) {
-    const l = new THREE.Group(); l.rotation.set(0, a, 0); sprout.add(l);
-    s *= 1.5;
-    part(l, leafG, '#c2d89a', { r: [tilt, 0, 0], s: [s, s, s], ol: 0.05 });
-    part(l, G.cyl, '#6e9a48', { p: [0, Math.cos(tilt) * 0.2 * s, Math.sin(tilt) * 0.2 * s + 0.03], r: [tilt, 0, 0], s: [0.01, 0.36 * s, 0.01], ol: 0, unlit: true });
-  }
-  return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.3, height: 0.28 });
-    sprout.rotation.z = Math.sin(t * 4) * (moving ? 0.15 : 0.05); sprout.rotation.y = Math.sin(t * 0.8) * 0.2;
+    hop(body, t, moving, { rate: 1.4, height: 0.35, squash: 0.2 });
+    for (const [b, x, y, i] of bubbles) { const ph = (t * 0.25 + i * 0.27) % 1; b.position.set(x + Math.sin(t * 2 + i) * 0.05, y - 0.35 + ph * 0.7, b.position.z); b.scale.setScalar(Math.max(0.001, Math.min(1, (1 - ph) * 4)) * [0.12, 0.08, 0.13, 0.07][i]); }
     blink(t, eyes, 3.6, 1.1);
   } };
 };
 
-S.mud_jelly = () => {
+B.moss_jelly = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 1.05, h: 0.78, rz: 0.8, flare: 0.3, wob: 0.07, top: 0.6, drip: 0.06 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    mixC(c, '#7c5a4e', '#94766a', (y - 0.1) / 0.4);
-    const cap = y - z * 0.25 - x * 0.2 - 0.6 + 0.04 * Math.sin(x * 9);
-    if (cap > 0) mixC(c, '#d8a860', '#c08a48', cap * 3);
-  }));
-  puddle(root, 1.15, 0.9, '#7a5a4e');
-  shine(body, B, -0.72, 0.36, 0.04, 0.03); shine(body, B, -0.45, 0.72, 0.1, 0.03, '#f4e4c4');
-  // sleepy half-shut eyes
-  const eyes = [-1, 1].map((s) => {
-    const g = onSurf(body, B, s * 0.32, 0.4); g.rotateZ(s * -0.12);
-    return part(g, G.cap, INK, { r: [0, 0, Math.PI / 2], s: [0.055, 0.16, 0.02], ol: 0, unlit: true });
+  const GRN = '#8aa85e', DARK = '#6e8c48', DIRT = '#6a4a36';
+  const g = blob({ ax: 0.78, ay: 0.62, az: 0.7, flat: 0.5, noise: 0.05, seed: 3 }), c = g.userData.base, at = g.userData.at;
+  const skin = part(body, g, GRN, { p: [0, c, 0], ol: 0.05 });
+  // moss dapples, the brown earth showing low on the right and back
+  for (const [x, y, r] of [[-0.55, 0.62, 0.06], [-0.35, 0.95, 0.05], [0.45, 0.85, 0.06], [0.55, 0.55, 0.05], [-0.2, 0.25, 0.06], [0.1, 0.92, 0.04], [-0.62, 0.35, 0.05]]) dec(body, skin, ell(r * 1.3, r, x, y, 12), DARK);
+  dec(body, skin, smoothShape([[0.25, 0.08], [0.6, 0.12], [0.72, 0.4], [0.55, 0.32], [0.35, 0.22]], 6), DIRT, { depth: 0.01 });
+  dec(frame(body, Math.PI * 0.8), skin, smoothShape([[-0.55, 0.06], [0.5, 0.06], [0.45, 0.38], [0.1, 0.3], [-0.3, 0.42]], 6), DIRT, { depth: 0.01 });
+  // knobbly bumps
+  for (const [x, y, z, r] of [[0.3, 0.85, 0.3, 0.07], [-0.5, 0.6, 0.45, 0.07], [-0.85, 0.15, 0.2, 0.07], [0.8, 0.3, 0.2, 0.07], [0.6, 0.6, -0.4, 0.08], [-0.6, 0.55, -0.4, 0.08], [0, 0.7, -0.7, 0.08], [0.35, 0.95, -0.1, 0.07], [-0.4, 0.92, 0.05, 0.07], [0.15, 0.4, 0.92, 0.05], [-0.45, 0.15, 0.85, 0.06]]) {
+    const p = at(x, y, z); part(body, G.ballLo, GRN, { p: [p.x, p.y + c, p.z], s: [r, r, r], ol: 0.15 });
+  }
+  // four eyes: two round ones above, two sly half-lidded ones below
+  const eyes = [];
+  for (const s of [-1, 1]) eyes.push(sharpEye(body, skin, s * 0.14, 0.74, s, { w: 0.12, h: 0.13, slope: 0, cut: 2, white: '#f4f0e0', pupil: '#4a2c2c', pr: 0.72, lx: s * 0.05, ly: -0.05, brow: false }));
+  for (const s of [-1, 1]) eyes.push(sharpEye(body, skin, s * 0.42, 0.44, s, { w: 0.12, h: 0.11, slope: 0.25, cut: 0.15, white: '#f4f0e0', pupil: '#4a2c2c', pr: 0.7, lx: -s * 0.1, ly: -0.25, browW: 0.03 }));
+  // a smirk with two teeth
+  dec(body, skin, strip([[-0.2, 0.52], [-0.1, 0.47], [0.05, 0.46], [0.18, 0.5], [0.24, 0.56]], 0.022), INK, { lift: 0.002 });
+  for (const x of [-0.06, 0.06]) dec(body, skin, [[x - 0.035, 0.468], [x + 0.035, 0.466], [x + 0.03, 0.41], [x - 0.03, 0.41]], '#ffffff', { lift: 0.004, ol: 0.2 });
+  // spreading pseudopod feet
+  const feet = [-0.5, 0.45, 2.4, -2.5].map((a, i) => {
+    const f = new THREE.Group(); f.position.set(Math.sin(a) * 0.55, 0.06, Math.cos(a) * 0.5); f.rotation.y = a - Math.PI / 2 * 0; body.add(f);
+    part(f, G.ball, i < 2 ? GRN : '#7a8e50', { p: [0, 0, 0.12], s: [0.13, 0.08, 0.38], ol: 0.1 });
+    return f;
   });
-  // pebbles stuck in the mud
-  for (const [x, y, z, s] of [[0.78, 0.3, 0.35, 0.07], [-0.4, 0.66, -0.3, 0.06], [0.2, 0.15, 0.78, 0.05], [0.5, 0.55, -0.45, 0.08]]) part(body, G.ballLo, '#a39a92', { p: [x, y, z], s: [s * 1.2, s, s], ol: 0.2 });
-  // drips left on the ground behind it
-  for (const [x, z, s] of [[0.5, -0.9, 0.09], [-0.3, -1.15, 0.075], [0.1, -1.45, 0.06]]) part(root, G.ballLo, '#7c5a4e', { p: [x, 0.02, z], s: [s, 0.03, s], ol: 0.2 });
+  // the sprout and little white flowers
+  const sprout = new THREE.Group(); sprout.position.set(-0.08, c + 0.6, 0); body.add(sprout);
+  tube(sprout, [[0, -0.05, 0], [0.02, 0.15, 0], [0.08, 0.3, 0.02]], 0.022, '#5a7a3a');
+  const leaf = smoothShape([[0, 0], [0.12, 0.05], [0.22, 0], [0.12, -0.04]], 6);
+  for (const [x, y, rz, ry] of [[0.02, 0.1, 0.4, 0.3], [0.02, 0.14, 2.6, -0.3], [0.08, 0.3, 1.2, 0.2]]) part(sprout, slab2(leaf, 0.02), '#7aa858', { p: [x, y, 0], r: [0, ry, rz], ol: 0.1 });
+  const flower = (x, y, z, k) => {
+    const f = new THREE.Group(); f.position.set(x, y, z); body.add(f);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; part(f, G.ballLo, '#fbfaf2', { p: [Math.cos(a) * 0.045 * k, Math.sin(a) * 0.045 * k, 0], s: [0.035 * k, 0.035 * k, 0.015 * k], ol: 0.2 }); }
+    part(f, G.ballLo, '#f0c850', { p: [0, 0, 0.012 * k], s: [0.022 * k, 0.022 * k, 0.012 * k], ol: 0 });
+    f.lookAt(f.position.clone().multiplyScalar(2).setY(f.position.y + 0.3)); return f;
+  };
+  flower(-0.25, c + 0.6, 0.12, 1.2); flower(0.72, 0.62, 0.3, 1.3); flower(-0.32, 0.86, 0.52, 0.8); flower(0.5, 0.95, -0.2, 0.9);
   return { root, update(t, moving) {
-    // it oozes: a slow stretch forward and back
-    const s = moving ? Math.sin(t * 4) : Math.sin(t * 1.5) * 0.3;
-    body.scale.set(1 - 0.05 * s, 1 - 0.06 * s, 1 + 0.1 * s); body.position.z = moving ? s * 0.05 : 0;
-    for (const e of eyes) e.scale.x = ((t % 5) < 0.6 ? 0.3 : 1) * 0.055;
+    waddle(body, t, moving, { rate: 1.5, roll: 0.07, bob: 0.03 });
+    const s = Math.sin(t * Math.PI * 1.5);
+    body.scale.set(1 + (moving ? s * 0.04 : 0), 1 - (moving ? s * 0.04 : Math.sin(t * 2) * 0.02), 1);
+    feet.forEach((f, i) => { f.scale.z = 1 + (moving ? (i % 2 ? s : -s) * 0.25 : 0); });
+    sprout.rotation.z = Math.sin(t * 2.2) * 0.12;
+    blink(t, eyes, 3.4, 0.6);
   } };
 };
 
-S.iron_jelly = () => {
+B.iron_jelly = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.88, h: 0.95, rz: 0.74, flare: 0.3, drip: 0.05 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => { mixC(c, '#c6cad8', '#6f7d94', (nz > 0.2 ? 0 : 0.8) + (y - 0.3) / 0.2); }));
-  shine(body, B, -0.7, 0.28, 0.04, 0.06);
-  // the iron helmet: a dome with ribs, a riveted band, round ear guards
-  const helm = new THREE.Group(); helm.position.set(0, 0.55, -0.02); body.add(helm);
-  const dome = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  const HS = [0.93, 0.6, 0.83];
-  part(helm, dome, '#b9c4ce', { s: HS, ol: 0.05 });
-  for (const a of [-0.55, 0, 0.55]) {
-    const rib = new THREE.Group(); rib.scale.set(...HS); helm.add(rib);
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 32, Math.PI), toon(a === 0 ? '#dccb8e' : '#d6c486'));
-    m.rotation.order = 'ZYX'; m.rotation.set(0, Math.PI / 2, a); m.scale.set(1, 1, 2.2); outline(m, 0.022); rib.add(m);
+  const SKIN = '#6c8092', STEEL = '#b9bfc4', KHAKI = '#cfc68a';
+  const g = blob({ ax: 0.74, ay: 0.6, az: 0.66, flat: 0.55, noise: 0.015 }), c = g.userData.base;
+  const skin = part(body, g, SKIN, { p: [0, c, 0], ol: 0.05 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.23, 0.66, s, { w: 0.17, h: 0.13, slope: 0.8, cut: 0.6, white: '#f4f6f8', pr: 0.5, lx: -s * 0.25, ly: -0.15, browW: 0.04 }));
+  grin(body, skin, 0, 0.44, 0.34, { up: 0.1, dn: 0.17, teeth: 'sharp', n: 6, gold: 1, mouth: '#3a1a20' });
+  // the riveted helmet: a khaki dome, a steel ridge front to back, a steel rim, round lugs at the sides
+  const helm = new THREE.Group(); helm.position.set(0, 0.84, -0.04); helm.rotation.x = -0.12; body.add(helm);
+  part(helm, new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), KHAKI, { s: [0.6, 0.44, 0.6], ol: 0.05 });
+  part(helm, new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), STEEL, { p: [0, 0.02, 0], s: [0.63, 0.1, 0.63], ol: 0.05 });
+  const ridge = new THREE.TorusGeometry(1, 0.13, 8, 30, Math.PI); ridge.rotateY(Math.PI / 2);
+  part(helm, ridge, STEEL, { s: [0.6, 0.45, 0.6], ol: 0.05 });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; part(helm, G.ballLo, '#9aa0a6', { p: [Math.sin(a) * 0.64, 0.02, Math.cos(a) * 0.64], s: [0.03, 0.03, 0.03], ol: 0.3 }); }
+  for (const [a, e] of [[0.6, 0.55], [-0.5, 0.7], [0.9, 0.25], [-0.9, 0.3], [0.3, 0.85], [-0.25, 0.4]]) {
+    const y = Math.sin(e * Math.PI / 2) * 0.44, r = Math.cos(e * Math.PI / 2);
+    part(helm, G.ballLo, '#a8aeb4', { p: [Math.sin(a) * r * 0.62, y, Math.cos(a) * r * 0.62], s: [0.05, 0.05, 0.05], ol: 0.2 });
   }
-  part(helm, new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), '#9aa6b2', { p: [0, 0.03, 0], s: [0.96, 0.12, 0.86], ol: 0.05 });
-  part(helm, new THREE.CylinderGeometry(1, 1, 1, 40), '#9aa6b2', { p: [0, 0.03, 0], s: [0.955, 0.11, 0.855], ol: 0 });
-  for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.32; part(helm, G.ballLo, '#4a525e', { p: [Math.sin(a) * 0.97, 0.04, Math.cos(a) * 0.87], s: [0.04, 0.04, 0.03], ol: 0.3 }); }
-  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.45; part(helm, G.ballLo, '#59626e', { p: [Math.sin(a) * 0.8, 0.3, Math.cos(a) * 0.71], s: [0.045, 0.045, 0.03], ol: 0.3 }); }
   for (const s of [-1, 1]) {
-    const ear = new THREE.Group(); ear.position.set(s * 0.9, -0.02, 0.22); ear.rotation.order = 'YXZ'; ear.rotation.set(0, s * -0.6, s * -Math.PI / 2); helm.add(ear);
-    part(ear, G.cyl, '#d9c486', { s: [0.2, 0.08, 0.2], ol: 0.1 });
-    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; part(ear, G.cyl, '#6e5a30', { p: [Math.cos(a) * 0.1, s * 0.04, Math.sin(a) * 0.1], s: [0.035, 0.02, 0.035], ol: 0 }); }
+    part(helm, G.cyl, STEEL, { p: [s * 0.62, 0.12, 0], r: [0, 0, Math.PI / 2], s: [0.12, 0.16, 0.12], ol: 0.1 });
+    part(helm, G.cyl, KHAKI, { p: [s * 0.71, 0.12, 0], r: [0, 0, Math.PI / 2], s: [0.1, 0.03, 0.1], ol: 0.15 });
   }
-  // brave yellow eyes under the brim, with heavy brows
+  // armoured arms with claws
+  const arms = [-1, 1].map((s) => {
+    const a = new THREE.Group(); a.position.set(s * 0.64, 0.5, 0.06); body.add(a);
+    part(a, G.ball, STEEL, { s: [0.19, 0.17, 0.18], ol: 0.1 });
+    part(a, G.cyl, STEEL, { p: [s * 0.13, -0.24, 0.04], r: [0.1, 0, s * 0.3], s: [0.16, 0.34, 0.16], ol: 0.1 });
+    part(a, G.cyl, '#9aa0a6', { p: [s * 0.08, -0.1, 0.03], r: [0.1, 0, s * 0.3], s: [0.17, 0.05, 0.17], ol: 0.15 });
+    part(a, G.ball, STEEL, { p: [s * 0.2, -0.42, 0.06], s: [0.15, 0.08, 0.15], ol: 0.12 });
+    for (const k of [-1, 0, 1]) part(a, G.cone, '#d4d8dc', { p: [s * 0.2 + k * 0.08, -0.44, 0.16 + Math.abs(k) * -0.03], r: [1.9, 0, -k * 0.3], s: [0.04, 0.12, 0.04], ol: 0.2 });
+    return a;
+  });
+  part(body, slab2([[0, 0], [0.18, 0.02], [0.05, 0.2]], 0.04), SKIN, { p: [0.15, 0.18, -0.62], r: [0, Math.PI / 2, 0], ol: 0.1 });
+  return { root, update(t, moving) {
+    waddle(body, t, moving, { rate: 2, roll: 0.12, bob: 0.07 });
+    const s = Math.sin(t * Math.PI * 2);
+    arms[0].rotation.x = moving ? s * 0.5 : Math.sin(t * 1.4) * 0.05; arms[1].rotation.x = moving ? -s * 0.5 : -Math.sin(t * 1.4) * 0.05;
+    blink(t, eyes, 3.8, 2.1);
+  } };
+};
+
+B.magma_jelly = () => {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const LAVA = '#ec8a3a', ROCK = ['#6e4a44', '#7a524a', '#644040'];
+  const g = blob({ ax: 1.0, ay: 0.72, az: 0.82, flat: 0.25, spread: 0.3, peak: 0.6, noise: 0.05, seed: 5 }), c = g.userData.base, at = g.userData.at;
+  const core = part(body, g, LAVA, { p: [0, c, 0], ol: 0.05 });
+  // the rock plates, with glowing lava in the cracks between them; the face is one big dark plate
+  const inFace = (d) => d[2] > 0.55 && Math.abs(d[0]) < 0.5 && d[1] > -0.25 && d[1] < 0.62;
+  fib(90).forEach((d, i) => {
+    if (d[1] < -0.55 || inFace(d)) return;
+    const p = at(...d), m = part(body, chunk(i, 0.15), ROCK[i % 3], { p: [p.x, p.y + c, p.z], s: [0.165, 0.15, 0.045], ol: 0.1 });
+    m.lookAt(p.x * 3, p.y * 3 + c, p.z * 3); m.rotateZ(i);
+  });
+  const facePlate = dec(body, core, smoothShape([[-0.5, 0.25], [-0.44, 0.6], [-0.1, 0.72], [0.3, 0.66], [0.48, 0.42], [0.42, 0.14], [0, 0.06], [-0.35, 0.1]], 5), '#5c3a36', { depth: 0.06, ol: 0.1, unlit: false });
+  const eyes = [-1, 1].map((s) => { const pv = pivot(body, core, s * 0.2, 0.33); dec(pv, core, [[s * 0.04, 0.34], [s * 0.42, 0.46], [s * 0.4, 0.36], [s * 0.24, 0.27], [s * 0.08, 0.27]], '#f4a450', { lift: 0.02 }); return pv; });
+  dec(body, core, [[-0.1, 0.62], [-0.04, 0.48], [-0.08, 0.38], [-0.14, 0.5]], '#d8301e', { lift: 0.02 });
+  // flame horns rising from the top, and a flame off its right side
+  const flames = [[-0.32, 0.7, 0.05, 0.5, 1.6], [0.1, 0.78, -0.05, -0.2, 1.75], [0.82, 0.32, -0.1, -1.1, 0.95]].map(([x, y, z, rz, k], i) => {
+    const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.z = rz; body.add(f);
+    part(f, slab2(flamePts.map(([a, b]) => [a * (i === 1 ? -1.1 : 1.1), b * k]), 0.05), '#e8833a', { ol: 0.05 });
+    part(f, slab2(flamePts.map(([a, b]) => [a * 0.6, b * k * 0.7 + 0.15]), 0.03), '#f6b860', { p: [0, 0, 0.035], ol: 0 });
+    return f;
+  });
+  const smoke = [0, 1, 2].map((i) => part(root, G.ballLo, '#b4aaa6', { s: [0.08, 0.08, 0.08], ol: 0.15 }));
+  return { root, update(t, moving) {
+    waddle(body, t, moving, { rate: 1.2, roll: 0.05, bob: 0.02 });
+    const s = Math.sin(t * Math.PI * 1.2); body.scale.set(1 + s * 0.03, 1 - s * 0.03, 1 + s * 0.03);
+    flames.forEach((f, i) => { f.scale.set(1 + 0.08 * Math.sin(t * 8 + i), 1 + 0.15 * Math.sin(t * 10 + i * 2), 1); });
+    smoke.forEach((m, i) => { const ph = (t * 0.4 + i / 3) % 1; m.position.set(0.3 + Math.sin(ph * 6 + i) * 0.08, 1.0 + ph * 0.8, -0.3); m.scale.setScalar(0.03 + ph * 0.07); m.visible = ph < 0.85; });
+    for (const e of eyes) e.scale.y = ((t + 1.3) % 4) < 0.15 ? 0.2 : 1;
+  } };
+};
+
+B.frost_jelly = () => {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const BLUE = '#78acd8', ICE = '#a8dcd4', PURP = '#6c68b8';
+  const g = blob({ ax: 0.8, ay: 0.66, az: 0.7, flat: 0.55, noise: 0.015 }), c = g.userData.base;
+  const skin = part(body, g, BLUE, { p: [0, c, 0], ol: 0.05 });
+  dec(frame(body, 1.3), skin, smoothShape([[-0.3, 0.06], [0.55, 0.06], [0.5, 0.45], [0.1, 0.3], [-0.2, 0.2]], 6), PURP, { depth: 0.01 });
+  dec(frame(body, Math.PI), skin, smoothShape([[-0.5, 0.06], [0.5, 0.06], [0.4, 0.3], [-0.4, 0.3]], 6), PURP, { depth: 0.01 });
+  for (const [x, y, w, h] of [[-0.38, 0.75, 0.06, 0.035], [0.1, 0.82, 0.05, 0.08], [0.4, 0.62, 0.03, 0.03]]) dec(body, skin, ell(w, h, x, y, 14), '#e8f4fb', { lift: 0.002 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.21, 0.55, s, { w: 0.13, h: 0.15, slope: 0, cut: 2, white: '#c4c8f0', iris: '#7a78cc', irisR: 0.8, pupil: '#5450a8', pr: 0.45, lx: 0, ly: -0.05, brow: false }));
+  for (const s of [-1, 1]) dec(body, skin, [[s * 0.21 - 0.025, 0.6], [s * 0.21 + 0.025, 0.6], [s * 0.21, 0.52]], '#ffffff', { lift: 0.05, depth: 0.006 });
+  grin(body, skin, 0.03, 0.38, 0.1, { up: 0.035, dn: 0.075, n: 3 });
+  // the cap of ice on its head and the icy splash rising behind
+  const cap = new THREE.Group(); cap.position.y = c + 0.55; cap.scale.setScalar(1.15); body.add(cap);
+  for (const [x, y, z, s, sy] of [[-0.25, 0, 0.1, 0.18, 0.13], [0.22, 0.02, 0.1, 0.17, 0.12], [0, 0, -0.22, 0.2, 0.13], [0, 0.02, 0.22, 0.16, 0.1], [-0.12, 0.16, 0, 0.17, 0.15], [0.12, 0.17, 0.02, 0.15, 0.14], [0, 0.3, 0, 0.13, 0.12]]) part(cap, chunk(x * 9 + y * 5 + z * 3, 0.2), ICE, { p: [x, y, z], s: [s, sy, s], ol: 0.1 });
+  const tail = new THREE.Group(); tail.position.set(0.5, 0.42, -0.38); body.add(tail);
+  [[0, 0, 0, 0.13], [0.12, 0.2, -0.06, 0.11], [0.2, 0.4, -0.1, 0.1], [0.3, 0.58, -0.12, 0.08], [0.38, 0.74, -0.12, 0.06], [0.42, 0.86, -0.12, 0.035]].forEach(([x, y, z, s], i) => part(tail, chunk(i + 20, 0.25), ICE, { p: [x, y, z], s: [s, s * 1.2, s], ol: 0.1 }));
+  // the frozen puddle round it
+  const pud = smoothShape(Array.from({ length: 15 }, (_, i) => { const a = (i / 11) * Math.PI * 2, r = 1.0 + 0.2 * Math.sin(i * 2.7) + 0.1 * Math.cos(i * 5.1); return [Math.cos(a) * r, Math.sin(a) * r * 0.85]; }), 5);
+  part(root, slab2(pud, 0.02), ICE, { p: [0, 0.015, 0], r: [-Math.PI / 2, 0, 0], ol: 0.05 });
+  const breath = [0, 1, 2].map(() => part(root, G.ballLo, '#eef8fb', { s: [0.05, 0.05, 0.05], ol: 0.15 }));
+  return { root, update(t, moving) {
+    hop(body, t, moving, { rate: 1.3, height: 0.25, squash: 0.15 });
+    tail.rotation.z = Math.sin(t * 2.4) * 0.1; tail.rotation.x = Math.sin(t * 1.7) * 0.08;
+    breath.forEach((m, i) => { const ph = (t * 0.5 + i / 3) % 1; m.visible = ph < 0.8; m.position.set(0.25 + ph * 0.5, body.position.y + 0.3 + ph * 0.1, 0.62 + ph * 0.3); m.scale.setScalar(0.02 + ph * 0.06); });
+    blink(t, eyes, 3.3, 0.8);
+  } };
+};
+
+B.gold_jelly = () => {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const GOLD = '#e4b848', DEEP = '#cf9a2c';
+  const g = blob({ ax: 0.74, ay: 0.7, az: 0.68, flat: 0.6, noise: 0.03, seed: 4 }), c = g.userData.base;
+  const skin = part(body, g, GOLD, { p: [0, c, 0], ol: 0.05 });
+  for (const [x, y, w, h] of [[-0.42, 0.95, 0.12, 0.07], [-0.55, 0.55, 0.04, 0.12], [0.2, 0.15, 0.22, 0.05], [0.45, 0.88, 0.06, 0.04]]) dec(body, skin, ell(w, h, x, y, 16), '#fff3cc', { lift: 0.002 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.25, 0.82, s, { w: 0.2, h: 0.18, slope: 0.85, white: '#fffaf0', iris: '#5a1c12', irisR: 0.66, pupil: INK, pr: 0.3, lx: -s * 0.3, ly: -0.1, browW: 0.045 }));
+  grin(body, skin, -0.02, 0.5, 0.44, { up: 0.14, dn: 0.22, teeth: 'sharp', n: 8, mouth: '#5a2414' });
+  // the ribbon of molten gold swirling round it, two drips reaching up
+  const swirl = new THREE.Group(); swirl.position.y = 0.72; body.add(swirl);
+  const ring = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; ring.push(V(Math.cos(a) * 0.88, 0.2 * Math.sin(2 * a) + 0.3 * Math.cos(a), Math.sin(a) * 0.86)); }
+  const rm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 120, 0.032, 8, true), toon(DEEP)); outline(rm, 0.02); swirl.add(rm);
+  const drips = [-1, 1].map((s) => { const d = new THREE.Group(); d.position.set(s * 0.25, 1.22, -0.05); body.add(d); tube(d, [[0, -0.1, 0], [s * 0.05, 0.12, 0], [s * 0.18, 0.28, 0], [s * 0.32, 0.3, 0]], 0.05, GOLD, { r1: 0.03 }); part(d, G.ball, GOLD, { p: [s * 0.36, 0.28, 0], s: [0.06, 0.05, 0.05], ol: 0.15 }); return d; });
+  // a coin stuck to its side and coins orbiting it
+  part(body, G.cyl, '#eec456', { p: [0.7, 0.5, 0.2], r: [0, 0.4, Math.PI / 2 - 0.2], s: [0.12, 0.04, 0.12], ol: 0.1 });
+  const orbit = new THREE.Group(); orbit.position.y = 0.6; body.add(orbit);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const cn = part(orbit, G.cyl, '#f2cc5a', { p: [Math.cos(a) * 1.0, Math.sin(i * 2) * 0.15, Math.sin(a) * 1.0], r: [Math.PI / 2, 0, a], s: [0.08, 0.025, 0.08], ol: 0.15 }); }
+  return { root, update(t, moving) {
+    hop(body, t, moving, { rate: 1.5, height: 0.35 });
+    swirl.rotation.y = t * 0.8; orbit.rotation.y = -t * 1.3;
+    drips.forEach((d, i) => { d.rotation.z = Math.sin(t * 3 + i * 2) * 0.12; });
+    blink(t, eyes, 3.5, 1.7);
+  } };
+};
+
+B.bud_jelly = () => {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const PINK = '#d8707a';
+  const g = blob({ ax: 0.82, ay: 0.56, az: 0.72, flat: 0.55, lobes: 7, lobeAmt: 0.08, noise: 0.02, seed: 6 }), c = g.userData.base;
+  const skin = part(body, g, PINK, { p: [0, c, 0], ol: 0.05 });
+  for (const [x, y, w, h] of [[-0.42, 0.62, 0.1, 0.05], [-0.05, 0.74, 0.07, 0.045], [0.42, 0.66, 0.09, 0.05]]) dec(body, skin, ell(w, h, x, y, 16), '#f3b8c0', { lift: 0.002 });
+  const eyes = [[-0.24, 0.5, -1], [0.2, 0.48, 1]].map(([x, y, s]) => sharpEye(body, skin, x, y, s, { w: 0.135, h: 0.18, slope: 0, cut: 2, white: '#f6f6f2', pr: 0.28, lx: 0.45, ly: -0.5, brow: false }));
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) dec(body, skin, strip([[s * 0.42 + i * 0.05 - 0.05, 0.33], [s * 0.42 + i * 0.05 - 0.03, 0.37]], 0.014), '#e04a5c', { lift: 0.002 });
+  grin(body, skin, 0.08, 0.3, 0.1, { up: 0.04, dn: 0.07, n: 3 });
+  // the sprout on its head: a curving stem, broad leaves, a tight bud at the top
+  const sprout = new THREE.Group(); sprout.position.set(0, c + 0.5, 0); sprout.scale.setScalar(1.7); body.add(sprout);
+  tube(sprout, [[0, -0.05, 0], [0.02, 0.15, 0], [-0.02, 0.32, 0], [0.02, 0.46, 0]], 0.025, '#7aa24c');
+  const leaf = smoothShape([[0, 0], [0.12, 0.08], [0.28, 0.06], [0.36, 0], [0.24, -0.06], [0.1, -0.05]], 6);
+  const leaves = [[0.02, 0.06, 0.25, 0.4, 0], [0.0, 0.1, 2.9, -0.4, 0], [0.0, 0.22, 0.6, 0.2, 1.6], [0.0, 0.26, 2.5, -0.2, 1.6], [0, 0.34, 0.9, 0.3, 0.8]].map(([x, y, rz, rx, ry]) => {
+    const l = new THREE.Group(); l.position.set(x, y, 0); l.rotation.set(0, ry, 0); sprout.add(l);
+    part(l, slab2(leaf, 0.02), '#b8d890', { r: [rx, 0, rz], ol: 0.1 });
+    return l;
+  });
+  part(sprout, G.ball, '#e8909c', { p: [0.02, 0.5, 0], s: [0.06, 0.08, 0.06], ol: 0.15 });
+  part(sprout, G.cone, '#e8909c', { p: [0.02, 0.58, 0], s: [0.04, 0.06, 0.04], ol: 0.2 });
+  // petals stuck to it and drifting round
+  const petal = smoothShape([[0, 0], [0.08, 0.05], [0.16, 0], [0.08, -0.04]], 6);
+  for (const [x, y, z, ry, rz, col] of [[0.7, 0.55, 0.25, 0.9, 0.5, '#f0d070'], [0.66, 0.42, 0.38, 0.8, -0.3, '#f0d070'], [-0.74, 0.5, 0.2, -0.9, 2.8, '#e2b884'], [-0.4, 0.92, 0.2, -0.3, 2.2, '#e2b884']]) part(body, slab2(petal, 0.02), col, { p: [x, y, z], r: [0, ry, rz], ol: 0.1 });
+  const drift = [0, 1].map((i) => part(root, slab2(petal, 0.02), '#e07a88', { s: [1.2, 1.2, 1.2], ol: 0.1 }));
+  return { root, update(t, moving) {
+    const h = hop(body, t, moving, { rate: 1.5, height: 0.3, squash: 0.16 });
+    leaves.forEach((l, i) => { l.rotation.z = Math.sin(t * 3 + i) * 0.08 - h * 0.2 * (i % 2 ? -1 : 1); });
+    drift.forEach((m, i) => { const a = t * 0.8 + i * Math.PI; m.position.set(Math.cos(a) * 0.95, 1.0 + Math.sin(t * 1.5 + i) * 0.15, Math.sin(a) * 0.8); m.rotation.set(t * 2 + i, a, t); });
+    blink(t, eyes, 3.6, 0.2);
+  } };
+};
+
+B.sand_jelly = () => {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const SAND = '#dcbc6c', DEEP = '#b8924c';
+  const g = blob({ ax: 0.56, ay: 0.82, az: 0.52, flat: 0.32, spread: 0.6, peak: 0.35, noise: 0.04, seed: 7 }), c = g.userData.base, at = g.userData.at;
+  const skin = part(body, g, SAND, { p: [0, c, 0], ol: 0.05 });
+  for (const [x, y, z, r] of [[-0.9, -0.6, 0.2, 0.09], [-0.5, -0.7, 0.75, 0.08], [0.3, -0.75, 0.85, 0.07], [0.85, -0.6, 0.4, 0.09], [0.6, -0.7, -0.6, 0.08], [-0.6, -0.65, -0.7, 0.08]]) { const p = at(x, y, z); part(body, G.ballLo, SAND, { p: [p.x, p.y + c, p.z], s: [r, r * 0.8, r], ol: 0.15 }); }
+  dec(body, skin, smoothShape([[-0.5, 0.12], [-0.2, 0.22], [0.25, 0.18], [0.55, 0.1], [0.3, 0.05], [-0.3, 0.05]], 5), DEEP, { depth: 0.01 });
+  // round black eyes with an orange glow at the bottom
   const eyes = [-1, 1].map((s) => {
-    const g = onSurf(body, B, s * 0.27, 0.36, 0.0);
-    const e = ovalEye(g, 0.12, 0.1, { white: '#f2cc48', pupil: INK, pr: 0.45, ol: 0.3 });
-    part(g, G.cap, INK, { p: [s * 0.02, 0.1, 0.03], r: [0, 0, Math.PI / 2 + s * 0.35], s: [0.03, 0.12, 0.02], ol: 0, unlit: true });
-    return e;
+    const x = s * 0.16, y = 0.84, pv = pivot(body, skin, x, y);
+    dec(pv, skin, ell(0.1, 0.1, x, y), '#e47a30', { depth: 0.02, ol: 0.2 });
+    dec(pv, skin, ell(0.095, 0.085, x, y + 0.016), '#141414', { lift: 0.024, depth: 0.008 });
+    dec(pv, skin, ell(0.022, 0.022, x - 0.03, y + 0.045, 12), '#ffffff', { lift: 0.034, depth: 0.006 });
+    return pv;
   });
-  return { root, update(t, moving) {
-    waddle(body, t, moving, { rate: 2.4, roll: 0.1, bob: 0.08 });
-    helm.rotation.z = moving ? Math.sin(t * Math.PI * 2.4 + 0.6) * 0.06 : 0;
-    helm.position.y = 0.55 + (moving ? Math.abs(Math.sin(t * Math.PI * 2.4 + 0.6)) * 0.03 : 0);
-    blink(t, eyes, 3.8, 0.2);
-  } };
-};
-
-S.magma_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.95, h: 1.15, rz: 0.84, flare: 0.35, wob: 0.06, drip: 0.08, top: 0.7, seg: 128 };
-  // the rock crust: cells split by glowing cracks; molten below and over the face
-  const seeds = []; for (let i = 0; i < 46; i++) { const u = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u); seeds.push(new THREE.Vector3(Math.cos(a) * r, u, Math.sin(a) * r)); }
-  const g = blob(B), v = new THREE.Vector3();
-  paint(g, (x, y, z, nx, ny, nz, c) => {
-    const molten = y < 0.34 + 0.06 * Math.sin(x * 7 + z * 3) || (z > 0.35 && y < 0.72 - 0.4 * x && x < 0.5);
-    if (molten) { mixC(c, '#f8c63a', '#ec7a1e', (y - 0.05) / 0.5); return; }
-    v.set(x / 0.95, (y - 0.4) / 0.65, z / 0.84).normalize();
-    let d1 = 9, d2 = 9; for (const s of seeds) { const d = v.distanceTo(s); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-    if (d2 - d1 < 0.05) c.set('#f6a62c'); else mixC(c, '#6a2a1a', '#4a1c14', (d1 - 0.1) / 0.25);
+  grin(body, skin, 0, 0.6, 0.25, { up: 0.08, dn: 0.17, n: 4 });
+  // arms: the left raised high, the right held out
+  const arms = [-1, 1].map((s) => {
+    const a = new THREE.Group(); a.position.set(s * 0.38, 0.55, 0.05); body.add(a);
+    const pts = s < 0 ? [[0, 0, 0], [-0.22, 0.1, 0], [-0.36, 0.3, 0.02], [-0.38, 0.5, 0.04]] : [[0, 0, 0], [0.22, 0.05, 0], [0.42, 0.04, 0.02], [0.52, 0.0, 0.04]];
+    tube(a, pts, 0.1, SAND, { r1: 0.075 });
+    const end = pts[3]; part(a, G.ball, SAND, { p: end, s: [0.09, 0.1, 0.08], ol: 0.12 });
+    part(a, G.ball, SAND, { p: [end[0] + (s < 0 ? 0.06 : 0.0), end[1] + (s < 0 ? 0.0 : 0.09), end[2]], s: [0.04, 0.06, 0.04], ol: 0.15 });
+    return a;
   });
-  B.mesh = vpart(body, g);
-  puddle(root, 1.08, 0.92, '#e8861e');
-  // grumpy shut eyes and a sulky mouth on the molten face
-  for (const s of [-1, 1]) {
-    const f = onSurf(body, B, -0.12 + s * 0.24, 0.4);
-    arc(f, 0.08, 0.016, Math.PI * 0.8, { p: [0, 0.02, 0], rz: Math.PI + 0.1 * Math.PI });
-    part(f, G.cap, '#5a1c10', { p: [s * -0.01, 0.13, 0], r: [0, 0, Math.PI / 2 - s * 0.3], s: [0.022, 0.1, 0.01], ol: 0, unlit: true });
-  }
-  arc(onSurf(body, B, -0.12, 0.27), 0.05, 0.012, Math.PI, { p: [0, 0, 0] });
-  // flames beside it and smoke rising
-  const flames = [[-1.0, 0.75, 0.15, 0.17], [1.05, 0.6, 0.0, 0.15]].map(([x, y, z, s]) => flame(root, [x, y, z], s * 1.6, '#d8501c', '#f8b030'));
-  const smoke = []; for (let i = 0; i < 4; i++) smoke.push(part(root, G.ballLo, '#b4aeb0', { s: [0.1, 0.1, 0.1], ol: 0.2 }));
+  // the spiky urchin-cactus napping on its head
+  const urch = new THREE.Group(); urch.position.set(0, c + 0.82, -0.02); body.add(urch);
+  part(urch, G.ball, '#e6c870', { s: [0.18, 0.17, 0.17], ol: 0.08 });
+  fib(18).forEach((d) => { if (d[1] < -0.4) return; const m = part(urch, G.cone, '#d4b05c', { p: [d[0] * 0.2, d[1] * 0.19, d[2] * 0.19], s: [0.022, 0.12, 0.022], ol: 0.2 }); m.lookAt(urch.localToWorld(V(d[0] * 2, d[1] * 2, d[2] * 2))); m.rotateX(Math.PI / 2); });
+  arc(urch, 0.04, 0.008, Math.PI, { p: [0.06, 0.03, 0.165], rz: Math.PI });
+  for (const [x, z, r] of [[-0.25, 0.1, 0.09], [0.22, 0.08, 0.08], [0, -0.15, 0.1]]) part(urch, G.ballLo, DEEP, { p: [x, -0.15, z], s: [r, r * 0.6, r], ol: 0.15 });
+  for (const [x, z, s, col] of [[-1.05, 0.3, 0.1, '#a8a49a'], [0.9, 0.5, 0.07, DEEP], [1.1, 0.15, 0.09, SAND]]) part(root, G.ballLo, col, { p: [x, s * 0.4, z], s: [s * 1.4, s * 0.6, s], ol: 0.15 });
   return { root, update(t, moving) {
-    waddle(body, t, moving, { rate: 1.4, roll: 0.07, bob: 0.05 });
-    flames.forEach((f, i) => { const k = 1 + 0.25 * Math.sin(t * 10 + i * 2); f.scale.set(0.4 * (2 - k), 0.4 * k, 0.4); f.position.y = (i ? 0.6 : 0.75) + Math.sin(t * 2 + i) * 0.08; });
-    smoke.forEach((m, i) => { const ph = (t * 0.3 + i / 4) % 1; m.position.set(0.25 + Math.sin(ph * 5 + i) * 0.12, 1.1 + ph * 1.0, -0.2); m.scale.setScalar(0.04 + ph * 0.08); });
+    waddle(body, t, moving, { rate: 1.8, roll: 0.09, bob: 0.06 });
+    arms[0].rotation.z = Math.sin(t * (moving ? 6 : 2.5)) * 0.25; arms[1].rotation.z = Math.sin(t * (moving ? 6 : 2.5) + 1) * 0.15;
+    urch.rotation.z = -body.rotation.z * 1.5; urch.position.y = c + 0.82 + Math.abs(Math.sin(t * 3)) * (moving ? 0.04 : 0.01);
+    blink(t, eyes, 3.1, 0.9);
   } };
 };
 
-S.frost_jelly = () => {
+B.spark_jelly = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.98, h: 0.92, rz: 0.78, flare: 0.36, drip: 0.08 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    const k = 0.5 + 0.5 * Math.sin(x * 2.6 - y * 2.2 + z * 1.5 + 0.8);
-    mixC(c, '#eab4d6', '#92d2ee', k * k);
-    if (y < 0.16) mixC(c, c.getHex(), '#bfeef6', (0.16 - y) * 6);
-  }));
-  for (const [x, y, sx, sy] of [[-0.6, 0.66, 0.06, 0.13], [-0.25, 0.84, 0.16, 0.04], [0.15, 0.88, 0.06, 0.03]]) shine(body, B, x, y, sx, sy);
-  // ice crystals growing on its head and back
-  const OCT = new THREE.OctahedronGeometry(1, 0);
-  for (const [x, y, z, s, rz] of [[-0.15, 0.92, 0.08, 0.13, 0.3], [0.05, 0.98, 0.0, 0.17, -0.1], [0.18, 0.9, -0.08, 0.11, -0.5], [-0.3, 0.72, -0.5, 0.12, 0.6], [0.35, 0.7, -0.52, 0.14, -0.4], [0.0, 0.62, -0.68, 0.11, 0.1]]) part(body, OCT, '#a6e4f4', { p: [x, y, z], r: [rz * 0.5, rz, rz], s: [s * 0.6, s * 1.3, s * 0.6], ol: 0.1 });
-  part(body, G.ballLo, '#ffffff', { p: [0.0, 0.88, 0.1], s: [0.18, 0.06, 0.15], ol: 0.1 });
-  const eyes = [-1, 1].map((s) => ovalEye(onSurf(body, B, s * 0.26, 0.46), 0.07, 0.14, { white: '#3a6ec0', iris: null, irisLo: '#5ad0e6', pupil: null, ol: 0.3 }));
-  for (const s of [-1, 1]) part(onSurf(body, B, s * 0.42, 0.36), G.ballLo, '#f0a0c8', { s: [0.05, 0.03, 0.01], ol: 0, unlit: true });
-  // sparkles and frosty breath
-  const starG = slab(smoothShape([[0, 0.1], [0.025, 0.025], [0.1, 0], [0.025, -0.025], [0, -0.1], [-0.025, -0.025], [-0.1, 0], [-0.025, 0.025]], 2), 0.01);
-  const stars = [[0.62, 0.42, 0.62], [0.78, 0.6, 0.3], [-0.85, 0.95, 0.2], [0.55, 1.1, 0.0]].map(([x, y, z]) => part(root, starG, '#ffffff', { p: [x, y, z], ol: 0, unlit: true }));
-  const puffs = []; for (let i = 0; i < 3; i++) puffs.push(part(root, G.ballLo, '#e8f6fb', { s: [0.05, 0.05, 0.05], ol: 0.2 }));
-  return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.3, height: 0.28 });
-    stars.forEach((m, i) => { const k = Math.max(0, Math.sin(t * 3 + i * 1.7)); m.scale.setScalar(0.3 + k); m.rotation.z = t + i; });
-    puffs.forEach((m, i) => { const ph = (t * 0.6 + i / 3) % 1; m.visible = ph < 0.8; m.position.set(Math.sin(i * 2 + t) * 0.05, body.position.y + 0.32 + ph * 0.15, 0.8 + ph * 0.6); m.scale.setScalar(0.02 + ph * 0.06); });
-    blink(t, eyes, 3.4, 0.9);
-  } };
-};
-
-S.gold_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.8, h: 1.22, rz: 0.74, flare: 0.12, top: 0.58 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    mixC(c, '#c9952e', '#eec64e', (y - 0.05) / 0.5);
-    const sp = Math.sin(x * 11 + 1) * Math.sin(y * 9) * Math.sin(z * 10 + 2);
-    if (sp > 0.55 && y < 0.7) c.set('#8fd0c2'); else if (sp < -0.6) c.set('#d6a63a');
-  }));
-  shine(body, B, 0.42, 0.95, 0.14, 0.14, '#eeeadc'); shine(body, B, -0.5, 0.95, 0.04, 0.08); shine(body, B, -0.25, 1.1, 0.06, 0.03);
-  const eyes = [-1, 1].map((s) => ovalEye(onSurf(body, B, s * 0.2, 0.82), 0.065, 0.13, { white: INK, pupil: null, ol: 0 }));
-  // the greedy grin, full of teeth
-  const m = onSurf(body, B, 0, 0.56, 0.0);
-  const grinPts = []; for (let i = 0; i <= 16; i++) { const a = Math.PI + i / 16 * Math.PI; grinPts.push([Math.cos(a) * 0.3, Math.sin(a) * 0.2 + 0.02]); }
-  part(m, slab(grinPts, 0.02), '#fffaf0', { ol: 0.2 });
-  part(m, G.cyl, INK, { p: [0, -0.07, 0.022], r: [0, 0, Math.PI / 2], s: [0.006, 0.5, 0.006], ol: 0, unlit: true });
-  for (const x of [-0.2, -0.1, 0, 0.1, 0.2]) part(m, G.cyl, INK, { p: [x, -0.05, 0.022], r: [Math.PI / 2, 0, 0], s: [0.006, 0.01, Math.max(0.03, 0.16 - Math.abs(x) * 0.5)], ol: 0, unlit: true });
-  for (const s of [-1, 1]) arc(m, 0.04, 0.01, Math.PI * 0.6, { p: [s * 0.3, 0.04, 0.01], rz: s > 0 ? Math.PI * 1.1 : Math.PI * 1.3 });
-  // coins circling its head, nuggets at its sides
-  const coins = new THREE.Group(); coins.position.y = 0.95; body.add(coins);
-  const coinList = [];
-  for (let i = 0; i < 5; i++) { const a = Math.PI * (0.1 + i * 0.2); const c = new THREE.Group(); c.position.set(Math.cos(a) * 0.78, Math.sin(a) * 0.5, 0.05); coins.add(c); coinList.push(c); const m = part(c, G.cyl, '#e8bf52', { r: [Math.PI / 2 - 0.3, 0, 0], s: [0.13, 0.04, 0.13], ol: 0.2 }); part(m, G.cyl, '#c99a34', { p: [0, 0.55, 0], s: [0.65, 0.2, 0.65], ol: 0 }); }
-  const NUG = new RoundedBoxGeometry(1, 1, 1, 2, 0.15);
-  for (const [x, y, z, s] of [[-0.8, 0.28, 0.3, 0.2], [0.85, 0.4, 0.2, 0.26], [0.72, 0.13, 0.5, 0.15], [-0.45, 0.09, 0.66, 0.14]]) part(body, NUG, '#e3b44a', { p: [x, y, z], r: [x, y * 3, z], s: [s, s * 0.85, s], ol: 0.1 });
-  return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.6, height: 0.35 });
-    coinList.forEach((c, i) => { c.rotation.y = t * 2 + i; c.position.z = 0.05 + Math.sin(t * 2.5 + i) * 0.04; }); coins.position.y = 0.95 + Math.sin(t * 2.5) * 0.05;
-    blink(t, eyes, 3.0, 0.6);
-  } };
-};
-
-S.bud_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.84, h: 0.95, rz: 0.72, flare: 0.3, drip: 0.06 };
-  const pink = (x, y, z, nx, ny, nz, c) => { mixC(c, '#c8707c', '#e49aa2', (y - 0.05) / 0.4); };
-  B.mesh = vpart(body, paint(blob(B), pink));
-  // a little tail lobe behind on the right
-  const tail = vpart(body, paint(blob({ rx: 0.32, h: 0.5, rz: 0.3, flare: 0.3 }), pink), { p: [0.72, 0, -0.25] });
-  for (const [x, y, sx, sy] of [[-0.45, 0.78, 0.1, 0.06], [-0.18, 0.86, 0.06, 0.04], [0.2, 0.82, 0.04, 0.03], [-0.65, 0.5, 0.035, 0.035]]) shine(body, B, x, y, sx, sy);
-  const eyes = [-1, 1].map((s) => ovalEye(onSurf(body, B, s * 0.27, 0.5), 0.035, 0.075, { white: INK, pupil: null, ol: 0, glint: false }));
-  for (const s of [-1, 1]) { const ck = onSurf(body, B, s * 0.43, 0.4); part(ck, G.ballLo, '#e66a80', { s: [0.07, 0.04, 0.01], ol: 0, unlit: true }); for (const d of [-0.03, 0, 0.03]) part(ck, G.cyl, '#b84860', { p: [d, 0, 0.012], r: [0, 0, 0.5], s: [0.006, 0.05, 0.006], ol: 0, unlit: true }); }
-  // the flower on its head: leaves, five cream petals, a golden heart
-  const fl = new THREE.Group(); fl.position.set(-0.05, 0.9, 0.05); fl.scale.setScalar(1.7); body.add(fl);
-  const leafG = slab(smoothShape([[0, 0], [0.12, 0.05], [0.22, 0.18], [0.2, 0.3], [0.05, 0.38], [-0.04, 0.2]], 6), 0.03);
-  for (const [a, s] of [[-1.1, 1.1], [1.1, 1.15], [2.6, 0.9], [3.6, 1.0], [4.6, 0.9]]) { const l = new THREE.Group(); l.rotation.y = a; fl.add(l); part(l, leafG, '#7fb060', { r: [1.1, 0, 0], s: [s, s, s], ol: 0.05 }); }
-  const petals = new THREE.Group(); petals.position.set(0, 0.14, 0.1); petals.rotation.x = 0.8; fl.add(petals);
-  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; part(petals, G.ball, '#f7e8c6', { p: [Math.cos(a) * 0.12, 0.04, Math.sin(a) * 0.12], r: [0, -a, 0.35], s: [0.11, 0.05, 0.09], ol: 0.1 }); }
-  part(petals, G.ball, '#f1c044', { p: [0, 0.08, 0], s: [0.07, 0.05, 0.07], ol: 0.2 });
-  // two petals drifting down
-  const fall = [0, 1].map(() => part(root, G.ball, '#c88a80', { s: [0.07, 0.02, 0.05], ol: 0.2 }));
-  return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.4, height: 0.3 });
-    fl.rotation.z = Math.sin(t * 3) * 0.08; petals.rotation.y = Math.sin(t * 0.7) * 0.3;
-    tail.rotation.y = Math.sin(t * 2.5) * 0.15;
-    fall.forEach((m, i) => { const ph = (t * 0.25 + i * 0.5) % 1; m.position.set(0.9 + i * 0.25 + Math.sin(ph * 9 + i) * 0.1, 1.1 - ph * 1.1, 0.2 - i * 0.3); m.rotation.set(Math.sin(ph * 7) * 0.8, ph * 4, Math.cos(ph * 6) * 0.6); });
-    blink(t, eyes, 3.6, 1.6);
-  } };
-};
-
-S.sand_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.88, h: 1.08, rz: 0.75, flare: 0.36, drip: 0.08 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    mixC(c, '#d08a3a', '#ecc274', (y - 0.06) / 0.14);
-    if (y > 0.95 && nz < 0.3) mixC(c, '#ecc274', '#c2783c', (y - 0.95) / 0.08);
-  }));
-  for (const [x, y, sx, sy] of [[-0.62, 0.85, 0.06, 0.12], [-0.38, 0.62, 0.07, 0.07], [-0.24, 0.7, 0.03, 0.03]]) shine(body, B, x, y, sx, sy);
-  // round eyes ringed in black and a wobbly zigzag mouth
-  const eyes = [-1, 1].map((s) => {
-    const g = onSurf(body, B, s * 0.26, 0.62);
-    const e = new THREE.Group(); g.add(e);
-    part(e, G.ballLo, INK, { s: [0.075, 0.105, 0.02], ol: 0, unlit: true });
-    part(e, G.ballLo, '#ffffff', { p: [0.012 * s, 0, 0.01], s: [0.035, 0.06, 0.02], ol: 0, unlit: true });
-    return e;
+  const TEAL = '#3cc2aa', MAG = '#d24a8c', LIME = '#b0e070', YEL = '#f2c230';
+  const g = blob({ ax: 0.74, ay: 0.56, az: 0.62, flat: 0.55, noise: 0.03, seed: 8 }), c = g.userData.base, at = g.userData.at;
+  const skin = part(body, g, TEAL, { p: [0, c, 0], ol: 0.05 });
+  // the shaggy static fur: spikes standing out all over, some magenta
+  fib(34).forEach((d, i) => {
+    if (d[1] < -0.35 || (d[2] > 0.55 && Math.abs(d[0]) < 0.6 && d[1] < 0.55)) return;
+    const p = at(...d), m = part(body, G.cone, i % 4 === 0 ? MAG : TEAL, { p: [p.x, p.y + c, p.z], s: [0.09, 0.26 + (i % 3) * 0.06, 0.09], ol: 0.12 });
+    m.lookAt(p.x * 3, (p.y + 0.15) * 3 + c, p.z * 3); m.rotateX(Math.PI / 2);
   });
-  const m = onSurf(body, B, 0.12, 0.42);
-  inkLine(m, [[-0.22, 0.01, 0], [-0.15, 0.05, 0], [-0.08, -0.02, 0], [0, 0.05, 0], [0.08, -0.02, 0], [0.15, 0.05, 0], [0.22, -0.01, 0]], 0.014);
-  // a tiny prickly cactus-ball sitting on top, with its own worried face
-  const cac = new THREE.Group(); cac.position.set(0.12, 1.02, 0.0); body.add(cac);
-  part(cac, G.ball, '#9a5a2a', { p: [0, 0.02, 0], s: [0.26, 0.08, 0.22], ol: 0.1 });
-  part(cac, G.ball, '#e2a03c', { p: [0, 0.16, 0], s: [0.17, 0.15, 0.15], ol: 0.1 });
-  for (const [a, el] of [[0.3, 1.1], [1.6, 0.9], [2.8, 1.2], [4.0, 0.9], [5.2, 1.1], [0, 0.2]]) {
-    const sp = new THREE.Group(); sp.position.set(0, 0.16, 0); sp.rotation.set(0, a, el - Math.PI / 2 + 0.9); cac.add(sp);
-    part(sp, G.cone, '#b8b8bc', { p: [0, 0.18, 0], s: [0.03, 0.1, 0.03], ol: 0.3 });
-  }
-  inkLine(cac, [[-0.06, 0.16, 0.15], [-0.03, 0.18, 0.15], [0, 0.15, 0.155], [0.03, 0.18, 0.15], [0.06, 0.16, 0.145]], 0.008);
-  inkLine(cac, [[-0.05, 0.11, 0.135], [-0.02, 0.09, 0.14], [0.01, 0.11, 0.14], [0.04, 0.09, 0.135]], 0.007);
-  // sand trickling down its sides
-  const grains = []; for (let i = 0; i < 6; i++) grains.push(part(root, G.ballLo, '#e0b060', { s: [0.03, 0.03, 0.03], ol: 0.3 }));
+  for (const [x, y, w] of [[-0.55, 0.3, 0.12], [0.5, 0.25, 0.1], [0.3, 0.75, 0.08], [-0.45, 0.65, 0.07]]) dec(body, skin, smoothShape([[x - w, y], [x, y + w * 0.8], [x + w, y + 0.01], [x + w * 0.2, y - w * 0.7]], 4), MAG, { depth: 0.01 });
+  // the yellow muzzle mask with a fanged grin, angry green eyes
+  dec(body, skin, smoothShape([[-0.32, 0.46], [-0.12, 0.5], [0.12, 0.5], [0.32, 0.46], [0.22, 0.26], [0, 0.18], [-0.22, 0.26]], 6), YEL, { depth: 0.012, ol: 0.2 });
+  grin(body, skin, 0, 0.42, 0.22, { up: 0.05, dn: 0.14, teeth: 'sharp', n: 5, mouth: '#3a1022', lift: 0.02 });
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.22, 0.64, s, { w: 0.15, h: 0.11, slope: 1.0, cut: 0.6, white: '#f4fff8', iris: '#2aa080', irisR: 0.65, pr: 0.3, lx: -s * 0.3, ly: -0.15, browW: 0.05 }));
+  // the lightning horns
+  tube(body, [[0.12, 0.8, 0.0], [0.3, 1.15, -0.02], [0.5, 1.5, -0.08], [0.66, 1.78, -0.12]], 0.08, YEL, { r1: 0.008 });
+  tube(body, [[-0.25, 0.8, 0.05], [-0.38, 1.1, 0.02], [-0.55, 1.42, -0.02]], 0.06, YEL, { r1: 0.006 });
+  tube(body, [[-0.45, 0.62, 0.1], [-0.65, 0.85, 0.08], [-0.88, 1.12, 0.04]], 0.05, YEL, { r1: 0.006 });
+  // little legs and a raised arm, tipped lime
+  const legs = [-1, 1].map((s) => { const l = new THREE.Group(); l.position.set(s * 0.28, 0.1, 0.3); body.add(l); tube(l, [[0, 0.05, 0], [s * 0.05, -0.05, 0.1], [s * 0.1, -0.02, 0.2]], 0.06, TEAL, { r1: 0.04 }); part(l, G.ball, LIME, { p: [s * 0.1, -0.02, 0.22], s: [0.06, 0.05, 0.07], ol: 0.15 }); return l; });
+  const arm = new THREE.Group(); arm.position.set(0.6, 0.5, 0); body.add(arm);
+  tube(arm, [[0, 0, 0], [0.15, 0.18, 0], [0.25, 0.42, 0]], 0.07, TEAL, { r1: 0.05 });
+  part(arm, G.ball, LIME, { p: [0.26, 0.46, 0], s: [0.08, 0.07, 0.07], ol: 0.15 });
+  for (const k of [-1, 0, 1]) part(arm, G.cone, LIME, { p: [0.26 + k * 0.05, 0.54, 0], r: [0, 0, -k * 0.4], s: [0.025, 0.08, 0.025], ol: 0.2 });
+  // crackling bolts that flash round it
+  const bolt = [[0, 0], [0.08, 0.1], [0.03, 0.11], [0.1, 0.22], [-0.02, 0.09], [0.03, 0.08], [-0.04, 0]];
+  const bolts = [[-0.9, 0.55, 0.1, 0.4], [0.95, 0.9, 0.0, -0.3], [-0.6, 1.2, -0.2, 0.2], [0.1, 1.25, -0.4, 0]].map(([x, y, z, rz]) => part(body, slab2(bolt, 0.03), '#ffe44a', { p: [x, y, z], r: [0, 0, rz], s: [1.3, 1.3, 1.3], ol: 0.1 }));
   return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.5, height: 0.3 });
-    cac.rotation.z = Math.sin(t * 5) * (moving ? 0.15 : 0.04);
-    grains.forEach((g, i) => { const ph = (t * 0.7 + i / 6) % 1, a = i * 1.05 + 0.4; g.position.set(Math.cos(a) * (0.95 + ph * 0.1), body.position.y + 0.55 * (1 - ph), Math.sin(a) * 0.82); });
-    blink(t, eyes, 3.2, 0.2);
+    hop(body, t, moving, { rate: 2.2, height: 0.3, squash: 0.2 });
+    body.rotation.y = Math.sin(t * 23) * 0.02;
+    bolts.forEach((b, i) => { b.visible = Math.sin(t * 7 + i * 2.3) > 0.2; });
+    arm.rotation.z = Math.sin(t * 4) * 0.2; legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 13.8 + i * Math.PI) * 0.4 : 0; });
+    blink(t, eyes, 2.9, 0.1);
   } };
 };
 
-S.bubble_jelly = () => {
+B.jelly_tower = () => {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const B = { rx: 0.88, h: 1.4, rz: 0.82, flare: 0.12, top: 0.62 };
-  B.mesh = vpart(body, paint(blob(B), (x, y, z, nx, ny, nz, c) => {
-    const w = Math.sin(x * 2.4 + y * 3.0 - z * 1.3 + 0.5) + 0.4 * Math.sin(y * 5 - x * 3);
-    c.set('#ea86b6');
-    if (w > 0.4) mixC(c, '#ea86b6', '#f2d77e', (w - 0.4) * 2.5);
-    else if (w < -0.5) mixC(c, '#ea86b6', '#62d2d6', (-0.5 - w) * 2.5);
-  }));
-  for (const [x, y, sx, sy] of [[-0.3, 1.25, 0.26, 0.07], [0.35, 1.08, 0.12, 0.08], [-0.7, 0.6, 0.04, 0.1], [0.6, 0.65, 0.03, 0.03]]) shine(body, B, x, y, sx, sy);
-  const eyes = [-1, 1].map((s) => {
-    const e = ovalEye(onSurf(body, B, s * 0.3, 0.55), 0.1, 0.12, { white: '#1c3a50', pupil: null, ol: 0 });
-    part(e, G.ballLo, '#44bcc6', { p: [0, -0.01, 0.015], s: [0.075, 0.095, 0.02], ol: 0, unlit: true });
-    return e;
-  });
-  const bubs = []; for (let i = 0; i < 4; i++) bubs.push(part(root, G.ballLo, '#d8ecf6', { s: [0.06, 0.06, 0.06], ol: 0.3 }));
-  return { root, update(t, moving) {
-    // it floats, swaying, and wobbles like a soap bubble
-    body.position.y = 0.12 + Math.sin(t * 2) * 0.08;
-    const w = Math.sin(t * (moving ? 6 : 3)) * 0.04; body.scale.set(1 + w, 1 - w, 1 + w * 0.5);
-    body.rotation.z = Math.sin(t * 1.3) * (moving ? 0.1 : 0.04);
-    bubs.forEach((b, i) => { const ph = (t * 0.3 + i / 4) % 1, a = i * 1.6 + 0.5; b.position.set(Math.cos(a) * 1.05, 0.2 + ph * 1.6, Math.sin(a) * 0.6); b.scale.setScalar(0.03 + 0.05 * Math.sin(ph * Math.PI)); });
-    blink(t, eyes, 3.4, 2.2);
-  } };
-};
-
-S.spark_jelly = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const PINK = '#e2457e', CYAN = '#3fb6cf', YEL = '#f7d64a';
-  // the long pink body trailing back, with yellow sparkle-stars, ending in a flame-curl tail
-  const curve = new THREE.CatmullRomCurve3([[0, 0.36, -0.05], [0.3, 0.3, -0.45], [0.65, 0.26, -0.7], [0.95, 0.32, -0.8], [1.15, 0.5, -0.75]].map((a) => new THREE.Vector3(...a)));
-  const tg = new THREE.TubeGeometry(curve, 40, 0.34, 16), pa = tg.attributes.position, P = new THREE.Vector3();
-  for (let i = 0; i < pa.count; i++) { const u = Math.floor(i / 17) / 40; curve.getPointAt(u, P); const k = 1 - u * 0.75; pa.setXYZ(i, P.x + (pa.getX(i) - P.x) * k, Math.max(0, P.y + (pa.getY(i) - P.y) * k), P.z + (pa.getZ(i) - P.z) * k); }
-  tg.computeVertexNormals();
-  const tailM = part(body, tg, PINK, { ol: 0.05 });
-  const starG = slab(smoothShape([[0, 0.06], [0.015, 0.015], [0.06, 0], [0.015, -0.015], [0, -0.06], [-0.015, -0.015], [-0.06, 0], [-0.015, 0.015]], 2), 0.01);
-  for (const [x, y, z] of [[0.38, 0.55, -0.5], [0.62, 0.48, -0.85], [0.85, 0.58, -0.7], [0.2, 0.62, -0.3]]) part(body, starG, YEL, { p: [x, y, z], r: [-0.8, 0.6, 0], ol: 0, unlit: true });
-  const curlG = slab(smoothShape([[0, 0], [0.14, 0.1], [0.3, 0.32], [0.26, 0.5], [0.18, 0.36], [0.06, 0.22], [-0.08, 0.14]], 6), 0.06);
-  const curlA = [0.2, -0.3, 0.9];
-  const curls = [[1.0, 0.42, -0.8], [1.12, 0.52, -0.72], [1.05, 0.3, -0.9]].map(([x, y, z], i) => { const c = new THREE.Group(); c.position.set(x, y, z); c.rotation.set(0, -0.6, curlA[i]); body.add(c); part(c, curlG, PINK, { s: [0.85, 0.85, 0.85], ol: 0.05 }); return c; });
-  // the head: a cyan hood round a yellow face
-  const head = new THREE.Group(); head.position.set(0, 0.6, 0.15); head.scale.setScalar(1.25); body.add(head);
-  part(head, G.ball, CYAN, { p: [0, 0.02, -0.1], s: [0.5, 0.48, 0.46], ol: 0.06 });
-  part(head, G.ball, YEL, { p: [0, -0.02, 0.1], s: [0.38, 0.38, 0.33], ol: 0.06 });
-  // spiky static hair with lightning bolts
-  const hair = new THREE.Group(); head.add(hair);
-  for (const [a, el, s, c] of [[0, 0.1, 1.2, PINK], [-0.5, 0.6, 1, PINK], [0.5, 0.6, 1, PINK], [-0.9, 1.1, 0.9, CYAN], [0.9, 1.1, 0.9, CYAN], [-0.3, -0.3, 1, PINK], [0.3, -0.3, 1, PINK], [0, -0.5, 1.1, PINK], [-1.2, 0.2, 0.8, PINK], [1.2, 0.2, 0.8, PINK]]) {
-    const sp = new THREE.Group(); sp.rotation.set(el * 0.6 - 0.3, 0, a); hair.add(sp);
-    part(sp, G.cone, c, { p: [0, 0.55, -0.08], s: [0.17 * s, 0.42 * s, 0.13 * s], ol: 0.1 });
-  }
-  const boltG = slab([[0, 0.2], [0.08, 0.2], [0.03, 0.06], [0.09, 0.06], [-0.04, -0.2], [0.0, -0.02], [-0.06, -0.02]], 0.03);
-  for (const [x, y, z, r] of [[-0.2, 0.42, 0.18, 0.3], [0.2, 0.42, 0.18, -0.3]]) part(head, boltG, YEL, { p: [x, y, z], r: [0, 0, r], ol: 0.1 });
-  const eyes = [-1, 1].map((s) => {
-    const g = new THREE.Group(); g.position.set(s * 0.15, 0.0, 0.42); g.rotation.y = s * 0.3; head.add(g);
-    return ovalEye(g, 0.1, 0.13, { white: '#2b4bb0', iris: null, irisLo: '#53c8e0', pupil: null, ol: 0.3 });
-  });
-  for (const s of [-1, 1]) part(head, G.cap, '#e0a02a', { p: [s * 0.15, 0.17, 0.4], r: [0, 0, Math.PI / 2 - s * 0.5], s: [0.02, 0.07, 0.02], ol: 0, unlit: true });
-  // crackling sparks round it
-  const sparks = [[-0.65, 0.95, 0.2, 0.5], [0.6, 1.05, 0.05, -0.4], [-0.55, 0.3, 0.45, 2.6], [0.7, 0.75, 0.35, -2.4], [0.1, 1.25, -0.1, 0.1]].map(([x, y, z, r]) => part(root, boltG, YEL, { p: [x, y, z], r: [0, 0, r], s: [0.7, 0.7, 0.7], ol: 0.1 }));
-  return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.8, height: 0.25, squash: 0.12 });
-    sparks.forEach((m, i) => { m.visible = Math.sin(t * 17 + i * 2.7) + Math.sin(t * 5.3 + i) > 0.2; });
-    hair.rotation.z = Math.sin(t * 25) * 0.02;
-    curls.forEach((c, i) => { c.rotation.z = curlA[i] + Math.sin(t * 4 + i) * 0.25; });
-    tailM.rotation.y = Math.sin(t * 2.5) * 0.08;
-    blink(t, eyes, 3.1, 0.8);
-  } };
-};
-
-S.jelly_tower = () => {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  // a heap of jelly balls, every one its own colour
-  const balls = [
-    [-0.62, 0.3, 0.4, 0.33, '#f2cf8e'], [-0.08, 0.27, 0.62, 0.3, '#45b8cc'], [0.5, 0.3, 0.45, 0.33, '#e45a46'], [0.92, 0.3, -0.05, 0.3, '#c46ac8'], [-0.95, 0.3, -0.15, 0.3, '#f0d27a'],
-    [-0.4, 0.3, -0.55, 0.32, '#e8904a'], [0.35, 0.3, -0.6, 0.32, '#58b47e'],
-    [-0.62, 0.78, 0.15, 0.3, '#e8904a'], [0.6, 0.78, 0.1, 0.3, '#8e5a46'], [0.0, 0.72, 0.38, 0.3, '#58c49a'], [-0.2, 0.82, -0.35, 0.3, '#7fc4e4'], [0.3, 0.85, -0.3, 0.28, '#e07c74'],
-    [-0.42, 1.22, -0.05, 0.27, '#7fc6e6'], [0.42, 1.2, -0.02, 0.26, '#a6d8a0'], [0.0, 1.46, -0.15, 0.27, '#e47c70'],
+  // the heap of jelly brothers: each a little blob with its own face, bobbing out of step
+  const kids = [];
+  const kid = (x, y, z, r, color, face, ry = 0) => {
+    const k = new THREE.Group(); k.position.set(x, y, z); k.rotation.y = ry; body.add(k);
+    const g = blob({ ax: r * 1.12, ay: r, az: r, flat: 0.65, spread: 0.1, seed: x * 7 + y });
+    const m = part(k, g, color, { ol: 0.07 });
+    dec(k, m, ell(r * 0.22, r * 0.12, -r * 0.45, r * 0.55, 12), '#ffffff', { lift: 0.002 });
+    const e = [];
+    if (face === 'grin' || face === 'fang' || face === 'sly') {
+      for (const s of [-1, 1]) e.push(sharpEye(k, m, s * r * 0.32, r * 0.25, s, { w: r * 0.24, h: r * 0.2, slope: face === 'sly' ? 0.3 : 0.8, cut: face === 'sly' ? 0.1 : 0.45, pr: 0.45, lx: -s * 0.2, browW: r * 0.12 }));
+      grin(k, m, 0, -r * 0.12, r * 0.55, { up: r * 0.18, dn: r * 0.36, n: face === 'fang' ? 5 : 4, teeth: face === 'fang' ? 'sharp' : 'flat' });
+    } else if (face === 'dot') {
+      for (const s of [-1, 1]) e.push(sharpEye(k, m, s * r * 0.3, r * 0.2, s, { w: r * 0.2, h: r * 0.25, slope: 0, cut: 2, pr: 0.55, lx: 0.1, brow: false }));
+      dec(k, m, strip([[-r * 0.2, -r * 0.18], [0, -r * 0.26], [r * 0.2, -r * 0.18]], 0.016), INK, { lift: 0.002 });
+    }
+    kids.push([k, y, kids.length]); return { k, m, eyes: e };
+  };
+  const all = [
+    kid(0, 0.25, -0.42, 0.28, '#5a8ac8', 'none'),
+    kid(-0.58, 0.24, 0.05, 0.27, '#d8c8a0', 'dot', -0.3),
+    kid(0.0, 0.26, 0.22, 0.29, '#e07a48', 'grin'),
+    kid(0.58, 0.24, 0.05, 0.27, '#c84a3a', 'fang', 0.3),
+    kid(-0.3, 0.68, -0.02, 0.25, '#5a8ac8', 'sly', -0.2),
+    kid(0.3, 0.67, 0.0, 0.25, '#6aa860', 'fang', 0.2),
+    kid(0.0, 0.62, -0.38, 0.24, '#e8c040', 'none'),
+    kid(0.0, 1.06, -0.12, 0.26, '#4a4448', 'grin'),
   ];
-  const jig = balls.map(([x, y, z, r, c]) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); body.add(g);
-    part(g, G.ball, c, { s: [r * 1.1, r, r], ol: 0.06 });
-    part(g, G.ballLo, '#ffffff', { p: [-r * 0.35, r * 0.5, r * 0.62], r: [-0.6, -0.4, 0], s: [r * 0.3, r * 0.17, 0.02], ol: 0, unlit: true });
-    return g;
-  });
-  // the samurai helmet worn by the front ball
-  const helm = new THREE.Group(); helm.position.set(0.0, 0.98, 0.42); helm.rotation.x = 0.12; helm.scale.setScalar(1.35); body.add(helm);
-  part(helm, new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), '#8a4426', { s: [0.36, 0.36, 0.34], ol: 0.06 });
-  part(helm, new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.12), '#d8a248', { p: [0, 0.005, 0], s: [0.365, 0.365, 0.345], ol: 0 });
-  part(helm, new THREE.CylinderGeometry(1, 1, 1, 32, 1, true), '#e8b850', { p: [0, -0.02, 0], s: [0.4, 0.05, 0.38], ol: 0.1 });
-  part(helm, slab([[-0.2, 0], [0, 0.28], [0.2, 0], [0.1, 0.02], [0, 0.16], [-0.1, 0.02]], 0.03), '#f0cf6a', { p: [0, 0.08, 0.3], r: [-0.25, 0, 0], ol: 0.1 });
-  // the striped face-guard hanging below the brim
-  const guard = new THREE.Group(); guard.position.y = -0.04; helm.add(guard);
-  part(guard, new THREE.CylinderGeometry(0.34, 0.31, 0.26, 32, 1, true, -Math.PI * 0.42, Math.PI * 0.84), '#f2f2ee', { p: [0, -0.13, 0], ol: 0.1 });
-  for (let i = 0; i < 9; i++) { const a = -0.95 + i * 0.2375; part(guard, G.cyl, i % 2 ? '#3a6aa8' : '#2a2a2a', { p: [Math.sin(a) * 0.335, -0.13, Math.cos(a) * 0.335], r: [0.12, a, 0], s: [0.016, 0.24, 0.016], ol: 0 }); }
+  const eyes = all.flatMap((a) => a.eyes);
+  // the top brother's samurai helmet: a dome, a flared neck guard, a gold crest
+  const top = all[7].k;
+  part(top, new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), '#d87048', { p: [0, 0.1, -0.02], s: [0.29, 0.25, 0.29], ol: 0.07 });
+  part(top, new THREE.CylinderGeometry(0.28, 0.38, 0.1, 32, 1, true, Math.PI * 0.35, Math.PI * 1.3), '#b85a3a', { p: [0, 0.08, -0.02], ol: 0.07 });
+  part(top, G.cyl, '#e8c040', { p: [0, 0.16, 0.26], s: [0.07, 0.02, 0.07], r: [Math.PI / 2 - 0.3, 0, 0], ol: 0.2 });
+  const crest = smoothShape([[0, 0], [0.06, 0.04], [0.16, 0.24], [0.2, 0.36], [0.1, 0.18], [0.02, 0.06]], 4);
+  for (const s of [-1, 1]) part(top, slab2(crest.map(([x, y]) => [x * s, y]), 0.025), '#f0c840', { p: [s * 0.02, 0.2, 0.22], r: [-0.3, 0, 0], ol: 0.1 });
+  // party hats on the bottom corners
+  for (const [i, col, band] of [[1, '#f0c840', '#4a7ac0'], [3, '#f0c840', '#c84a3a']]) {
+    const k = all[i].k;
+    part(k, G.cone, col, { p: [0, 0.38, -0.02], r: [0, 0, i === 1 ? 0.3 : -0.3], s: [0.12, 0.3, 0.12], ol: 0.12 });
+    part(k, G.cyl, band, { p: [0.0, 0.24, -0.02], r: [0, 0, i === 1 ? 0.3 : -0.3], s: [0.24, 0.03, 0.24], ol: 0.12 });
+  }
   return { root, update(t, moving) {
-    hop(body, t, moving, { rate: 1.2, height: 0.22, squash: 0.1 });
-    jig.forEach((g, i) => { const w = Math.sin(t * (moving ? 9 : 3) + i * 1.3) * 0.05; g.scale.set(1 + w, 1 - w, 1 + w); });
-    helm.rotation.z = Math.sin(t * 4.5) * 0.05;
+    hop(body, t, moving, { rate: 1.3, height: 0.18, squash: 0.08 });
+    for (const [k, y, i] of kids) { const b = Math.sin(t * (moving ? 6 : 2.4) + i * 1.3); k.scale.set(1 + b * 0.04, 1 - b * 0.05, 1 + b * 0.04); k.position.y = y + b * 0.015; }
+    blink(t, eyes, 3.2, 0.5);
   } };
 };
 
-export default S;
+export default B;

@@ -1,2 +1,2 @@
-// The demon family in cartoon 3D (filled in from the paintings).
+// The demon family in cartoon 3D, built from the paintings in the hero style.
 export default {};
