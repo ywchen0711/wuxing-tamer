@@ -409,7 +409,7 @@ B.gold_jelly = () => {
   const g = blob({ ax: 0.74, ay: 0.7, az: 0.68, flat: 0.6, noise: 0.03, seed: 4 }), c = g.userData.base;
   const skin = part(body, g, GOLD, { p: [0, c, 0], ol: 0.05 });
   for (const [x, y, w, h] of [[-0.42, 0.95, 0.12, 0.07], [-0.55, 0.55, 0.04, 0.12], [0.2, 0.15, 0.22, 0.05], [0.45, 0.88, 0.06, 0.04]]) dec(body, skin, ell(w, h, x, y, 16), '#fff3cc', { lift: 0.002 });
-  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.25, 0.82, s, { w: 0.2, h: 0.19, slope: 0.85, cut: 0.5, white: '#fffaf0', iris: '#5a1c12', irisR: 0.8, pupil: '#1c0806', pr: 0.34, lx: -0.32, ly: -0.12, browW: 0.04 }));
+  const eyes = [-1, 1].map((s) => sharpEye(body, skin, s * 0.25, 0.82, s, { w: 0.2, h: 0.19, slope: 0.85, cut: 0.5, white: '#fffaf0', iris: '#5a1c12', irisR: 0.8, pupil: '#1c0806', pr: 0.34, lx: -0.32, ly: -0.12, brow: false }));
   for (const s of [-1, 1]) ridge(body, skin, [[s * 0.05, 0.86], [s * 0.18, 0.95], [s * 0.32, 1.02], [s * 0.45, 1.04]], 0.05, 0.02, DEEP, { up: 0.3 });
   grin(body, skin, -0.02, 0.5, 0.44, { up: 0.14, dn: 0.22, teeth: 'sharp', n: 8, mouth: '#5a2414' });
   // the ribbon of molten gold swirling round it, two drips reaching up
@@ -437,7 +437,7 @@ B.bud_jelly = () => {
   for (const [x, y, w, h] of [[-0.42, 0.62, 0.1, 0.05], [-0.05, 0.74, 0.07, 0.045], [0.42, 0.66, 0.09, 0.05]]) dec(body, skin, ell(w, h, x, y, 16), '#f3b8c0', { lift: 0.002 });
   const eyes = [[-0.27, 0.5, -1], [0.23, 0.48, 1]].map(([x, y, s]) => sharpEye(body, skin, x, y, s, { w: 0.13, h: 0.2, slope: 0, cut: 2, white: '#eef0ee', pr: 0.22, lx: -0.5, ly: -0.55, brow: false, tilt: 0.06, glint: false }));
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) dec(body, skin, strip([[s * 0.42 + i * 0.05 - 0.05, 0.33], [s * 0.42 + i * 0.05 - 0.03, 0.37]], 0.014), '#e04a5c', { lift: 0.002 });
-  grin(body, skin, 0.1, 0.3, 0.11, { up: 0.06, dn: 0.06, n: 4 });
+  grin(body, skin, 0.1, 0.3, 0.14, { up: 0.07, dn: 0.06, n: 4 });
   // the sprout on its head: a curving stem, broad leaves, a tight bud at the top
   const sprout = new THREE.Group(); sprout.position.set(0, c + 0.5, 0); sprout.scale.setScalar(1.45); body.add(sprout);
   tube(sprout, [[0, -0.05, 0], [0.02, 0.15, 0], [-0.02, 0.32, 0], [0.02, 0.46, 0]], 0.025, '#7aa24c');
@@ -509,7 +509,7 @@ B.spark_jelly = () => {
   const skin = part(body, g, TEAL, { p: [0, c, 0], ol: 0.05 });
   // the shaggy static fur: spikes standing out all over, some magenta
   fib(60).forEach((d, i) => {
-    if (d[1] < -0.45 || (d[2] > 0.55 && Math.abs(d[0]) < 0.6 && d[1] < 0.55)) return;
+    if (d[1] < -0.45 || (d[2] > 0.5 && Math.abs(d[0]) < 0.65 && d[1] < 0.85)) return;
     const p = at(...d), m = part(body, G.cone, i % 4 === 0 ? MAG : TEAL, { p: [p.x, p.y + c, p.z], s: [0.13, 0.3 + (i % 3) * 0.08, 0.06], ol: 0.1 });
     m.lookAt(p.x * 3, (p.y + 0.15) * 3 + c, p.z * 3); m.rotateX(Math.PI / 2);
   });

@@ -1,7 +1,7 @@
-// Monster bodies for the world and the arena: the cartoon 3D model when the gallery has one (toon3d.js build(id)),
-// otherwise the cut-out painting on an upright standee card that faces the camera. And the tamer, built in code.
+// Monster bodies for the world and the arena: the cartoon 3D model when the gallery has one (toon3d.js build(id))
+// and does not prefer the painting for it (prefers2d), otherwise the cut-out painting on an upright standee card that faces the camera. And the tamer, built in code.
 import * as THREE from 'three';
-import { build as buildToon } from '../gallery/toon3d.js';
+import { build as buildToon, prefers2d } from '../gallery/toon3d.js';
 import { toon, outline, part, G, eye, arc } from '../gallery/toonkit.js';
 import { MON, FAM } from './data.js';
 
@@ -37,7 +37,8 @@ export function monsterBody(id, { scale = 1 } = {}) {
   const root = new THREE.Group();
   const holder = new THREE.Group(); root.add(holder);       // hops and flashes
   let toonM = null;
-  try { toonM = buildToon(id); } catch (err) { console.warn('3D model failed', id, err); toonM = null; }
+  // detailed designs (the gallery's prefers2d) stand as their painting; the rest use their 3D model
+  if (!prefers2d(id)) try { toonM = buildToon(id); } catch (err) { console.warn('3D model failed', id, err); toonM = null; }
   const body = { root, holder, toon: !!toonM, height: H, radius: Math.max(0.55, H * 0.42), id, faceDir: 1 };
   if (toonM) {
     let box = toonBox.get(id);

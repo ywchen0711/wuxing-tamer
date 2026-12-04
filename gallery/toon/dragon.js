@@ -500,7 +500,7 @@ B.frost_drake = () => {
   const torso = new THREE.Group(); torso.position.set(0, 0.8, 0); torso.rotation.x = 0.35; body.add(torso);
   part(torso, G.ball, BLUE, { s: [0.32, 0.36, 0.28], ol: 0.06 });
   part(torso, G.ball, BELLY, { p: [0, -0.04, 0.14], s: [0.21, 0.3, 0.17], ol: 0.08 });
-  const H = head(body, { p: [0, 1.17, 0.36], r: [0.25, 0, 0], col: BLUE, w: 0.17, h: 0.15, l: 0.16, sl: 0.17, sw: 0.6, eyeCol: '#f0f6ff', ew: 0.06, eh: 0.036, ex: 0.55, ey: 0.32, slope: 1.2, toothCol: CLAW, snout: 1.2, tipW: 0.38, teeth: 6, brow: 0.034 });
+  const H = head(body, { p: [0, 1.17, 0.36], r: [0.25, 0, 0], col: BLUE, w: 0.17, h: 0.15, l: 0.16, sl: 0.17, sw: 0.6, eyeCol: '#a8daf0', ew: 0.06, eh: 0.036, ex: 0.55, ey: 0.32, slope: 1.2, toothCol: CLAW, snout: 1.2, tipW: 0.38, teeth: 6, brow: 0.034, irisR: 0.7 });
   // ice spikes: a crown on the head and a ridge down the back and tail
   for (const [x, y, z, rx, rz, hh] of [[0, 0.16, -0.05, -0.5, 0, 0.32], [-0.08, 0.13, -0.08, -0.6, 0.35, 0.26], [0.08, 0.13, -0.08, -0.6, -0.35, 0.26], [-0.14, 0.05, -0.08, -0.4, 0.9, 0.2], [0.14, 0.05, -0.08, -0.4, -0.9, 0.2], [0, 0.1, -0.16, -1.1, 0, 0.22]])
     part(H.g, G.cone, ICE, { p: [x, y + hh * 0.35, z], r: [rx, 0, rz], s: [0.04, hh, 0.04], ol: 0.15 });

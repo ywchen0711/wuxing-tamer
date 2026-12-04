@@ -41,19 +41,6 @@ function chain(parent, pos, pts, r0, r1, color, jc) {
   }
   return g;
 }
-// a sharp, angled almond eye with a small pupil (blinkable group)
-function sharpEye(parent, x, y, z, s, iris = '#f2c843', { tilt = 0.35, ry = 0.25, rx = 0, white = '#ffffff', pupil = INK } = {}) {
-  const side = Math.sign(x) || 1;
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rx, side * ry, side * tilt); parent.add(g);
-  part(g, G.ballLo, white, { s: [s, s * 0.6, s * 0.3], ol: 0.3 });
-  part(g, G.ballLo, iris, { p: [-side * s * 0.22, -s * 0.04, s * 0.2], s: [s * 0.42, s * 0.5, s * 0.15], ol: 0, unlit: true });
-  part(g, G.ballLo, pupil, { p: [-side * s * 0.24, -s * 0.04, s * 0.3], s: [s * 0.17, s * 0.32, s * 0.08], ol: 0, unlit: true });
-  return g;
-}
-function brow(parent, x, y, z, w, { tilt = 0.45, th = 0.035, color = INK, ry = 0.25 } = {}) {
-  const side = Math.sign(x) || 1;
-  return part(parent, BOX, color, { p: [x, y, z], r: [0, side * ry, side * tilt], s: [w, th, th * 1.2], ol: 0 });
-}
 // a cocky crescent grin full of teeth, bent to sit on a round face of radius R
 function grin(parent, { p, w, h, R = 0, rx = 0, ry = 0, rz = 0, top = 6, bot = 5, inside = '#5c1a1e', teeth = '#ffffff', up = 0.35, tl = 1.8 }) {
   const g = new THREE.Group(); g.position.set(...p); g.rotation.set(rx, ry, rz); parent.add(g);
@@ -62,10 +49,13 @@ function grin(parent, { p, w, h, R = 0, rx = 0, ry = 0, rz = 0, top = 6, bot = 5
   for (let i = 0; i <= N; i++) { const x = -w + 2 * w * i / N; pts.push([x, yt(x)]); }
   for (let i = N - 1; i > 0; i--) { const x = -w + 2 * w * i / N; pts.push([x, yb(x)]); }
   const bend = (x) => R ? -(x * x) / (2 * R) : 0;
-  const geo = sslab(pts, 0.02), pa = geo.attributes.position;
-  for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) + bend(pa.getX(i)));
-  geo.computeVertexNormals();
-  part(g, geo, inside, { ol: 0.3, unlit: true });
+  // the mouth hole, with an ink rim behind it (a flat part laid on a face takes a rim, not an outline shell)
+  for (const [geo, c, z] of [[fslab(grow(pts, 0.009), 0.014), INK, -0.004], [fslab(pts, 0.02), inside, 0]]) {
+    const pa = geo.attributes.position;
+    for (let i = 0; i < pa.count; i++) pa.setZ(i, pa.getZ(i) + bend(pa.getX(i)));
+    geo.computeVertexNormals();
+    part(g, geo, c, { p: [0, 0, z], ol: 0, unlit: true });
+  }
   const tw = w / Math.max(top, 1) * 0.95;
   for (let i = 0; i < top; i++) { const x = (-1 + (2 * i + 1) / top) * w * 0.86; part(g, G.cone, teeth, { p: [x, yt(x) - tw * tl * 0.45, 0.03 + bend(x)], r: [Math.PI, 0, 0], s: [tw * 0.55, tw * tl, tw * 0.3], ol: 0, unlit: true }); }
   for (let i = 0; i < bot; i++) { const x = (-1 + (2 * i + 1) / bot) * w * 0.66; part(g, G.cone, teeth, { p: [x, yb(x) + tw * tl * 0.4, 0.03 + bend(x)], s: [tw * 0.5, tw * tl * 0.85, tw * 0.3], ol: 0, unlit: true }); }
@@ -168,7 +158,8 @@ function heightField(sk) {
       const z = w0 * az + w1 * bz + w2 * cz, k = j * N + i; if (z > Z[k]) Z[k] = z;
     }
   }
-  for (let pass = 0; pass < N; pass++) {   // cells off the silhouette take their neighbours' height
+  // cells off the silhouette take their neighbours' height
+  for (let pass = 0; pass < N; pass++) {
     let left = 0;
     for (let k = 0; k < N * N; k++) if (Z[k] < -1e8) { const i = k % N, j = (k / N) | 0; let m = -1e9; if (i > 0) m = Math.max(m, Z[k - 1]); if (i < N - 1) m = Math.max(m, Z[k + 1]); if (j > 0) m = Math.max(m, Z[k - N]); if (j < N - 1) m = Math.max(m, Z[k + N]); if (m > -1e8) Z[k] = m - 0.002; else left++; }
     if (!left) break;
@@ -187,12 +178,33 @@ function conform(g, sk, lift) {
     if (!m.isMesh || m.material.side === THREE.BackSide) return;
     _M.identity(); for (let o = m; o !== base; o = o.parent) { o.updateMatrix(); _M.premultiply(o.matrix); }
     _Mi.copy(_M).invert();
-    const geo = m.geometry.clone(), pa = geo.attributes.position;
-    for (let i = 0; i < pa.count; i++) { _v.fromBufferAttribute(pa, i).applyMatrix4(_M); _v.z = hf.at(_v.x, _v.y) + lift + (_v.z - planeZ); _v.applyMatrix4(_Mi); pa.setXYZ(i, _v.x, _v.y, _v.z); }
-    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    // into head space, split long triangles so the part can bend with the face, lay it on, and back
+    const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, sp = src.attributes.position, out = [], st = [];
+    for (let i = 0; i < sp.count; i += 3) {
+      const t = []; for (let k = 0; k < 3; k++) { _v.fromBufferAttribute(sp, i + k).applyMatrix4(_M); t.push(_v.x, _v.y, _v.z); }
+      st.push(t);
+      while (st.length) {
+        const q = st.pop(), d01 = Math.hypot(q[0] - q[3], q[1] - q[4]), d12 = Math.hypot(q[3] - q[6], q[4] - q[7]), d20 = Math.hypot(q[6] - q[0], q[7] - q[1]), mx = Math.max(d01, d12, d20);
+        if (mx < 0.012) { out.push(...q); continue; }
+        const [a, b, c] = d01 === mx ? [0, 1, 2] : d12 === mx ? [1, 2, 0] : [2, 0, 1], P = (j) => [q[j * 3], q[j * 3 + 1], q[j * 3 + 2]];
+        const A = P(a), B = P(b), C = P(c), Mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
+        st.push([...A, ...Mid, ...C], [...Mid, ...B, ...C]);
+      }
+    }
+    for (let i = 0; i < out.length; i += 3) { _v.set(out[i], out[i + 1], out[i + 2]); _v.z = hf.at(_v.x, _v.y) + lift + (_v.z - planeZ); _v.applyMatrix4(_Mi); out[i] = _v.x; out[i + 1] = _v.y; out[i + 2] = _v.z; }
+    let geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    geo = mergeVertices(geo); geo.computeVertexNormals(); geo.computeBoundingSphere();
     m.geometry = geo; for (const c of m.children) if (c.isMesh) c.geometry = geo;
   });
   return g;
+}
+// a closed outline pushed out by t (an ink rim drawn behind a flat part instead of an outline shell)
+function grow(pts, t) {
+  const n = pts.length, cw = pts.reduce((a, p, i) => { const q = pts[(i + 1) % n]; return a + (q[0] - p[0]) * (q[1] + p[1]); }, 0) > 0 ? -1 : 1;
+  return pts.map((p, i) => {
+    const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1;
+    return [p[0] + cw * dy / l * t, p[1] - cw * dx / l * t];
+  });
 }
 // a flat extruded shape without a bevel (eye parts, brows, ears), bent to lie on a face of radius R
 function fslab(pts, depth = 0.02, R = 0, x0 = 0) {
@@ -217,14 +229,16 @@ function eye2(parent, o) {
   for (let i = N - 1; i > 0; i--) { const lx = -w * Math.cos(Math.PI * i / N); P.push([lx, bot(lx)]); }
   const mir = (pts) => pts.map(([a, b]) => [a * side, b]);
   const clampIn = (pts) => pts.map(([a, b]) => { const c = Math.max(-w * 0.98, Math.min(w * 0.98, a)); return [c, Math.max(bot(c) + 0.002, Math.min(top(c) - 0.002, b))]; });
-  part(g, fslab(mir(P), 0.016, Rb), white, { ol: lw, unlit: glow });
+  if (lw) part(g, fslab(mir(grow(P, lw >= 0.1 && lw < 0.3 ? 0.006 : 0.009)), 0.012, Rb), INK, { p: [0, 0, -0.004], ol: 0, unlit: true });
+  part(g, fslab(mir(P), 0.016, Rb), white, { ol: 0, unlit: glow });
   const cx = look[0] * w, cy = look[1] * h, circ = (r, ry2 = r) => { const q = []; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; q.push([cx + Math.cos(a) * r, cy + Math.sin(a) * ry2]); } return q; };
   const irR = ir * h;
   if (iris) part(g, fslab(mir(clampIn(circ(irR))), 0.012, Rb), iris, { p: [0, 0, 0.006], ol: 0, unlit: true });
   const pR = (iris ? irR : h) * pr;
   if (pupil) part(g, fslab(mir(clampIn(slit ? circ(pR * 0.32, pR * 1.6) : circ(pR))), 0.012, Rb), pupil, { p: [0, 0, 0.011], ol: 0, unlit: true });
   if (shine) part(g, G.ballLo, '#ffffff', { p: [side * (cx - pR * 0.45), cy + pR * 0.45, 0.02], s: [pR * 0.35, pR * 0.35, 0.004], ol: 0, unlit: true });
-  if (lidLine) {   // a heavy ink stroke along the upper lid, thickest at the middle, running past the outer corner
+  // a heavy ink stroke along the upper lid, thickest at the middle, running past the outer corner
+  if (lidLine) {
     const L = [], M = 16, tt = (lx) => lidLine * (0.35 + 0.65 * Math.sin(Math.PI * (lx / w + 1) / 2));
     for (let i = 0; i <= M; i++) { const lx = -w + 2.12 * w * i / M; L.push([lx, top(Math.min(lx, w)) + tt(Math.min(lx, w)) * 0.55 + (lx > w ? (lx - w) * slant * 0.4 : 0)]); }
     for (let i = M; i >= 0; i--) { const lx = -w + 2.12 * w * i / M; L.push([lx, top(Math.min(lx, w)) - tt(Math.min(lx, w)) * 0.45 + (lx > w ? (lx - w) * slant * 0.4 : 0)]); }
@@ -245,7 +259,8 @@ function brow2(parent, o) {
   for (let i = 0; i <= N; i++) { const u = i / N; P.push([(-0.5 + u) * len * side, th * 0.5 * (1 - 0.75 * u) + arch * Math.sin(Math.PI * u)]); }
   for (let i = N; i >= 0; i--) { const u = i / N; P.push([(-0.5 + u) * len * side, -th * 0.5 * (1 - 0.75 * u) + arch * Math.sin(Math.PI * u)]); }
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rx, ry + side * ryAdd, side * tilt, 'YXZ'); parent.add(g);
-  part(g, fslab(P, depth, o.on ? 0 : R), color, { ol: 0.3 });
+  part(g, fslab(grow(P, 0.007), depth * 0.7, o.on ? 0 : R), INK, { p: [0, 0, -depth * 0.2], ol: 0, unlit: true });
+  part(g, fslab(P, depth, o.on ? 0 : R), color, { ol: 0 });
   if (o.on) conform(g, o.on, depth * 0.4);
   return g;
 }
@@ -330,7 +345,7 @@ D.murk_imp = () => {
   part(hood, G.cone, CYAN, { p: [0.02, 0.45, -0.04], r: [-0.4, 0, -0.15], s: [0.09, 0.26, 0.04], ol: 0.2 });
   for (const a of [0.5, 1.2, 1.9, 2.6]) part(hood, G.cone, CYAN, { p: [Math.cos(a) * 0.4, Math.sin(a) * 0.42, 0], r: [0, 0, a - Math.PI / 2], s: [0.04, 0.1, 0.025], ol: 0.3 });
   // sly half-lidded almond eyes: a heavy flat lid over a small cyan iris; a lopsided smirk with one fang hanging out
-  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.085, y: 0.0, w: 0.075, h: 0.05, iris: CYAN, sharp: 0.7, lid: 0.5, slant: 0.35, ir: 0.75, pr: 0.45, look: [-0.25, -0.2], tilt: 0.12 }));
+  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.085, y: 0.0, w: 0.075, h: 0.05, iris: CYAN, sharp: 0.7, lid: 0.5, slant: 0.35, ir: 0.75, pr: 0.45, look: [-0.25, -0.2], tilt: 0.12, lidLine: 0.014, lidColor: NAVY_D }));
   for (const s of [-1, 1]) brow2(head, { on: sk, x: s * 0.088, y: 0.02, len: 0.17, th: 0.03, color: NAVY_D, tilt: 0.3, arch: 0.004 });
   grinOn(head, sk, { x: 0.025, y: -0.1, rz: 0.14, w: 0.1, h: 0.045, R: 0.18, top: 7, bot: 5, up: 0.6, inside: '#1a1840' });
   { const f = faceAt(sk, 0.07, -0.1); part(head, G.cone, '#f4fbfc', { p: [0.075, -0.13, f.z + 0.004], r: [Math.PI, 0, 0], s: [0.022, 0.075, 0.014], ol: 0.3 }); }
@@ -554,7 +569,7 @@ D.gust_devil = () => {
   });
   for (const s of [-1, 1]) part(head, G.cone, PURPLE_D, { p: [s * 0.07, 0.22, 0.05], r: [0, 0, s * -0.3], s: [0.035, 0.1, 0.035], ol: 0.3 });
   // big pale almond eyes with small teal irises glaring inward under heavy slanted brows; a wide sly grin of teeth
-  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.09, y: 0.02, w: 0.08, h: 0.06, white: '#f8f2c0', iris: '#2fc6b2', sharp: 0.6, lid: 0.25, slant: 0.8, ir: 0.5, pr: 0.5, look: [-0.4, -0.1], tilt: 0.25 }));
+  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.09, y: 0.02, w: 0.08, h: 0.06, white: '#f8f2c0', iris: '#2fc6b2', sharp: 0.6, lid: 0.25, slant: 0.8, ir: 0.5, pr: 0.5, look: [-0.4, -0.1], tilt: 0.25, lidLine: 0.016 }));
   for (const s of [-1, 1]) brow2(head, { on: sk, x: s * 0.09, y: 0.075, len: 0.16, th: 0.04, color: PURPLE_D, tilt: 0.55 });
   grinOn(head, sk, { x: 0.01, y: -0.1, rz: -0.08, w: 0.13, h: 0.05, R: 0.17, top: 9, bot: 7, up: 0.6, inside: '#3a1a40' });
   // a long streamer, and a tail ending in a feather tuft
@@ -597,11 +612,11 @@ D.blaze_ogre = () => {
   const head = new THREE.Group(); head.name = 'head'; head.position.set(0, 1.2, 0.24); body.add(head);
   // a brutish head: a heavy brow ridge, a broad muzzle with a black nose, a big square jaw; pointed ears and a horn spike
   const sk = headPart(head, { top: 0.82, brow: 0.2, browY: 0.36, browTilt: 0.5, snout: 0.45, snoutY: -0.2, snoutW: 0.45, jaw: 0.5, cheek: 0.14, cheekY: -0.2 }, RED, { s: [0.26, 0.23, 0.23], ol: 0.08 });
-  { const f = faceAt(sk, 0, -0.02); part(head, G.ballLo, '#2a1414', { p: [0, -0.02, f.z - 0.006], s: [0.032, 0.022, 0.022], ol: 0.3 }); }
+  { const f = faceAt(sk, 0, -0.03); part(head, G.ballLo, '#2a1414', { p: [0, -0.03, f.z - 0.008], s: [0.026, 0.016, 0.02], ol: 0 }); }
   for (const s of [-1, 1]) ear2(head, [s * 0.18, 0.12, -0.04], 0.26, 0.14, RED, RED_D, { r: [-0.2, s * 0.2, s * -0.75] });
   part(head, G.cone, SPIKE, { p: [0.02, 0.24, 0.02], r: [-0.25, 0, -0.1], s: [0.045, 0.2, 0.045], ol: 0.2 });
   // narrow yellow eyes under a deep scowl; a huge jagged grin, two lower tusks jutting up at its corners
-  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.085, y: 0.065, w: 0.065, h: 0.04, white: '#f8eec8', iris: '#f2b62a', sharp: 0.7, lid: 0.2, slant: 0.9, ir: 0.85, pr: 0.35, look: [-0.25, 0], tilt: 0.3 }));
+  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.085, y: 0.065, w: 0.065, h: 0.04, white: '#f8eec8', iris: '#f2b62a', sharp: 0.7, lid: 0.2, slant: 0.9, ir: 0.85, pr: 0.35, look: [-0.25, 0], tilt: 0.3, lidLine: 0.014 }));
   for (const s of [-1, 1]) brow2(head, { on: sk, x: s * 0.08, y: 0.115, len: 0.15, th: 0.05, color: RED_D, tilt: 0.55, depth: 0.045 });
   const mz = faceAt(sk, 0, -0.12);
   grinOn(head, sk, { y: -0.12, w: 0.17, h: 0.05, R: 0.16, top: 10, bot: 9, up: 0.55, tl: 2.3, inside: '#3a0e10' });
@@ -641,7 +656,7 @@ D.snow_demon = () => {
   // the head with mane, curled horns and ice horns
   const head = new THREE.Group(); head.name = 'head'; head.position.set(0, 1.02, 0.45); body.add(head);
   // a long beast head: a heavy brow, a long muzzle with a nose ridge, a strong jaw; fur tufts flaring off the cheeks
-  const sk = headPart(head, { top: 0.85, brow: 0.12, browY: 0.4, browTilt: 0.45, snout: 0.5, snoutY: -0.35, snoutW: 0.5, jaw: 0.25, cheek: 0.1, chinFwd: 0.2 }, WHITE, { s: [0.22, 0.21, 0.24], ol: 0.08 });
+  const sk = headPart(head, { top: 0.8, brow: 0.16, browY: 0.38, browTilt: 0.5, snout: 0.7, snoutY: -0.32, snoutW: 0.38, jaw: 0.2, cheek: 0.12, chinFwd: 0.2 }, WHITE, { s: [0.22, 0.21, 0.24], ol: 0.08 });
   { const f = faceAt(sk, 0, -0.045); part(head, G.ballLo, '#2a3a48', { p: [0, -0.045, f.z - 0.004], s: [0.026, 0.016, 0.02], ol: 0 }); }
   for (const s of [-1, 1]) for (const [y, a, l] of [[-0.04, 1.7, 0.16], [-0.12, 2.1, 0.14]]) part(head, G.cone, WHITE, { p: [s * 0.2, y, 0.04], r: [0, 0, s * a], s: [0.05, l, 0.035], ol: 0.2 });
   for (let i = 0; i < 7; i++) { const a = -1.4 + i * 0.47; part(head, G.cone, WHITE, { p: [Math.sin(a) * 0.24, Math.cos(a) * 0.18 - 0.04, -0.1], r: [-1.2, 0, -a * 0.9], s: [0.07, 0.2, 0.06], ol: 0.12 }); }
@@ -651,7 +666,8 @@ D.snow_demon = () => {
     part(head, ICEG, ICE, { p: [s * 0.2, 0.22, -0.06], r: [-0.3, 0, s * -0.8], s: [0.035, 0.2, 0.035], ol: 0.2 });
   }
   // narrow slanted cyan eyes deep under the brow; a snarl full of fangs along the muzzle, long canines top and bottom
-  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.08, y: 0.06, w: 0.055, h: 0.03, white: '#e8fbfc', iris: CYAN, sharp: 0.9, lid: 0.3, slant: 1.1, ir: 0.9, pr: 0.4, slit: true, look: [-0.2, 0], tilt: 0.42, ryAdd: 0.15 }));
+  const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.08, y: 0.06, w: 0.055, h: 0.03, white: '#e8fbfc', iris: CYAN, sharp: 0.9, lid: 0.3, slant: 1.1, ir: 0.9, pr: 0.4, slit: true, look: [-0.2, 0], tilt: 0.42, lidLine: 0.012 }));
+  for (const s of [-1, 1]) brow2(head, { on: sk, x: s * 0.075, y: 0.1, len: 0.12, th: 0.03, color: SHADE, tilt: 0.6 });
   const mz = faceAt(sk, 0, -0.11);
   grinOn(head, sk, { y: -0.11, w: 0.11, h: 0.032, R: 0.1, top: 8, bot: 7, up: 0.7, tl: 2.6, inside: '#2a3a48' });
   for (const s of [-1, 1]) { part(head, G.cone, '#ffffff', { p: [s * 0.06, -0.12, mz.z + 0.0], r: [Math.PI, 0, 0], s: [0.016, 0.06, 0.014], ol: 0.3 }); part(head, G.cone, '#ffffff', { p: [s * 0.075, -0.13, mz.z - 0.012], s: [0.012, 0.045, 0.01], ol: 0.3 }); }
@@ -870,7 +886,7 @@ D.sand_djinn = () => {
   // small mean yellow eyes under a low brow; a wide grin of triangle teeth along the jaw
   const eyes = [-1, 1].map((s) => eye2(head, { on: sk, x: s * 0.065, y: 0.035, w: 0.042, h: 0.028, white: '#f2d24a', pupil: INK, sharp: 0.8, lid: 0.15, slant: 0.9, pr: 0.35, look: [-0.25, 0], tilt: 0.38, shine: false, lift: 0.012 }));
   for (const s of [-1, 1]) brow2(head, { on: sk, x: s * 0.065, y: 0.07, len: 0.1, th: 0.032, color: PURP_D, tilt: 0.55 });
-  grinOn(head, sk, { y: -0.065, w: 0.11, h: 0.03, R: 0.1, top: 9, bot: 8, up: 0.55, tl: 2.6, inside: '#3a1a2a' });
+  grinOn(head, sk, { y: -0.065, w: 0.105, h: 0.03, R: 0.1, top: 9, bot: 8, up: 0.5, tl: 2.4, inside: '#3a1a2a' });
   // big shoulders and crossed arms
   const arms = new THREE.Group(); body.add(arms);
   for (const s of [-1, 1]) {

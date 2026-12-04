@@ -323,3 +323,8 @@ B.puffwyrm = () => {
 for (const fam of Object.values(FAMILIES)) Object.assign(B, fam);
 export const TOON_IDS = Object.keys(B);
 export function build(id) { return B[id] ? B[id]() : null; }
+// Families whose paintings are too detailed for these code-built models to do them justice: scenes (the meadow, the
+// game) show these as their painting on a standee card instead. toon.html still shows every 3D model.
+export const STANDEE_FAMILIES = ['lord', 'dragon', 'demon', 'undead', 'beast'];
+const STANDEE_IDS = new Set(STANDEE_FAMILIES.flatMap((f) => Object.keys(FAMILIES[f] || {})));
+export const prefers2d = (id) => STANDEE_IDS.has(id);
