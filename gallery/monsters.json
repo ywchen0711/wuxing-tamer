@@ -1,0 +1,1522 @@
+[
+ {
+  "id": "jellybud",
+  "style": "hero",
+  "zh": "果凍芽",
+  "en": "Jellybud",
+  "about": [
+   "最弱的怪物，頭上的嫩芽被摸會害羞。",
+   "The weakest monster. It blushes if you touch its sprout."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "mushpike",
+  "style": "hero",
+  "zh": "菇菇長槍兵",
+  "en": "Mushpike",
+  "about": [
+   "排成一列巡邏森林的蘑菇小兵。",
+   "Little mushroom soldiers that patrol the woods in a line."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "batcat",
+  "style": "hero",
+  "zh": "蝠翼貓",
+  "en": "Batcat",
+  "about": [
+   "夜裡偷魚的有翼貓。",
+   "A winged cat that steals fish at night."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "rockbun",
+  "style": "hero",
+  "zh": "岩包子",
+  "en": "Rockbun",
+  "about": [
+   "平常在睡覺，被吵醒會滾過來撞人。",
+   "Sleeps all day. Wake it and it rolls into you."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "emberkin",
+  "style": "hero",
+  "zh": "小火精",
+  "en": "Emberkin",
+  "about": [
+   "一生氣火就變大。",
+   "The angrier it gets, the bigger it burns."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "chestnip",
+  "style": "hero",
+  "zh": "咬咬寶箱",
+  "en": "Chestnip",
+  "about": [
+   "打開寶箱前先敲一敲。",
+   "Knock before you open a chest."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "bonetot",
+  "style": "hero",
+  "zh": "骷髏劍童",
+  "en": "Bonetot",
+  "about": [
+   "老是把自己的骨頭弄丟。",
+   "Keeps losing its own bones."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "inkmage",
+  "style": "hero",
+  "zh": "章魚法師",
+  "en": "Inkmage",
+  "about": [
+   "會用墨汁寫咒文。",
+   "Writes its spells in ink."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "stumpling",
+  "style": "hero",
+  "zh": "樹墩仔",
+  "en": "Stumpling",
+  "about": [
+   "一動也不動就是在裝死。",
+   "If it is not moving, it is pretending."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "puffwyrm",
+  "style": "hero",
+  "zh": "噗噗龍",
+  "en": "Puffwyrm",
+  "about": [
+   "還噴不出火，只會吐煙圈。",
+   "Too young for fire. It blows smoke rings."
+  ],
+  "face": "l"
+ },
+ {
+  "id": "chimera",
+  "style": "myth",
+  "zh": "奇美拉",
+  "en": "Chimera",
+  "about": [
+   "三個頭各有各的脾氣。",
+   "Three heads, three tempers."
+  ],
+  "face": "l"
+ },
+ {
+  "id": "abyssal",
+  "style": "myth",
+  "zh": "深淵海蛇",
+  "en": "Abyssal Serpent",
+  "about": [
+   "出海的人最怕牠的影子。",
+   "Sailors fear even its shadow."
+  ],
+  "face": "l"
+ },
+ {
+  "id": "irongolem",
+  "style": "myth",
+  "zh": "鐵甲魔像",
+  "en": "Iron Golem",
+  "about": [
+   "古代王國留下的守門者。",
+   "A gatekeeper left by a fallen kingdom."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "bonedrake",
+  "style": "myth",
+  "zh": "骨龍",
+  "en": "Bone Drake",
+  "about": [
+   "死去的龍被詛咒喚醒。",
+   "A dead dragon, woken by a curse."
+  ],
+  "face": "l"
+ },
+ {
+  "id": "maneater",
+  "style": "myth",
+  "zh": "食人花",
+  "en": "Man-eater Bloom",
+  "about": [
+   "甜甜的花香是陷阱。",
+   "Its sweet scent is the trap."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "griffin",
+  "style": "myth",
+  "zh": "獅鷲",
+  "en": "Griffin",
+  "about": [
+   "守護山頂的寶藏。",
+   "Guards the treasure on the peak."
+  ],
+  "face": "l"
+ },
+ {
+  "id": "reaper",
+  "style": "myth",
+  "zh": "冥府收魂者",
+  "en": "Soulreaper",
+  "about": [
+   "只有快死的人看得見牠。",
+   "Only the dying can see it."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "stormbird",
+  "style": "myth",
+  "zh": "雷鳥",
+  "en": "Stormbird",
+  "about": [
+   "牠振翅，天就打雷。",
+   "When it beats its wings, the sky thunders."
+  ],
+  "face": "r"
+ },
+ {
+  "id": "hellknight",
+  "style": "myth",
+  "zh": "冥府魔將",
+  "en": "Hell Knight",
+  "about": [
+   "魔王軍的大將。",
+   "The demon lord's general."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "crystalcrab",
+  "style": "myth",
+  "zh": "晶甲巨蟹",
+  "en": "Crystal Crab",
+  "about": [
+   "殼上的水晶能賣好價錢——如果你活得下來。",
+   "Its crystals sell well, if you live."
+  ],
+  "face": "f"
+ },
+ {
+  "id": "ember_jelly",
+  "style": "hero",
+  "zh": "火焰史萊姆",
+  "en": "Ember Jelly",
+  "about": [
+   "身上的火苗是牠的心情，越開心燒得越旺。",
+   "Its little flames burn brighter when it is happy."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "fire"
+ },
+ {
+  "id": "dew_jelly",
+  "style": "hero",
+  "zh": "水珠史萊姆",
+  "en": "Dew Jelly",
+  "about": [
+   "透明的身體裡永遠有泡泡在轉。",
+   "Bubbles keep turning inside its clear body."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "water"
+ },
+ {
+  "id": "moss_jelly",
+  "style": "hero",
+  "zh": "苔蘚史萊姆",
+  "en": "Moss Jelly",
+  "about": [
+   "在森林裡睡太久，身上長滿了苔蘚。",
+   "It slept in the forest so long that moss grew all over it."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "wood"
+ },
+ {
+  "id": "mud_jelly",
+  "style": "hero",
+  "zh": "泥巴史萊姆",
+  "en": "Mud Jelly",
+  "about": [
+   "走過的地方都留下一條泥巴路。",
+   "It leaves a trail of mud wherever it goes."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "earth"
+ },
+ {
+  "id": "iron_jelly",
+  "style": "hero",
+  "zh": "鐵盔史萊姆",
+  "en": "Helmet Jelly",
+  "about": [
+   "撿到一頂頭盔，就以為自己是騎士。",
+   "It found a helmet and decided it was a knight."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "metal"
+ },
+ {
+  "id": "cloud_jelly",
+  "style": "hero",
+  "zh": "雲朵史萊姆",
+  "en": "Cloud Jelly",
+  "about": [
+   "輕飄飄的，風一吹就跑。",
+   "So light that any breeze carries it off."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "wind"
+ },
+ {
+  "id": "magma_jelly",
+  "style": "hero",
+  "zh": "熔岩史萊姆",
+  "en": "Magma Jelly",
+  "about": [
+   "脾氣很差，一碰就噴岩漿。",
+   "Bad-tempered: touch it and it spits lava."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "fire"
+ },
+ {
+  "id": "frost_jelly",
+  "style": "hero",
+  "zh": "冰晶史萊姆",
+  "en": "Frost Jelly",
+  "about": [
+   "走到哪裡，哪裡就結霜。",
+   "Frost forms wherever it goes."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "water"
+ },
+ {
+  "id": "gold_jelly",
+  "style": "hero",
+  "zh": "黃金史萊姆",
+  "en": "Gold Jelly",
+  "about": [
+   "吞下的金幣都還在肚子裡。",
+   "Every coin it ever swallowed is still inside."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "metal"
+ },
+ {
+  "id": "bud_jelly",
+  "style": "hero",
+  "zh": "花苞史萊姆",
+  "en": "Bud Jelly",
+  "about": [
+   "頭上的花苞一百年才開一次。",
+   "The bud on its head opens once a century."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "wood"
+ },
+ {
+  "id": "sand_jelly",
+  "style": "hero",
+  "zh": "沙丘史萊姆",
+  "en": "Dune Jelly",
+  "about": [
+   "沙漠裡最常見的小怪物。",
+   "The commonest little monster of the desert."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "earth"
+ },
+ {
+  "id": "bubble_jelly",
+  "style": "hero",
+  "zh": "泡泡史萊姆",
+  "en": "Bubble Jelly",
+  "about": [
+   "一戳就破，破了又會再吹起來。",
+   "Pop it and it blows itself up again."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "wind"
+ },
+ {
+  "id": "spark_jelly",
+  "style": "hero",
+  "zh": "雷電史萊姆",
+  "en": "Spark Jelly",
+  "about": [
+   "摸了會被電得頭髮豎起來。",
+   "Touch it and your hair stands on end."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "wind"
+ },
+ {
+  "id": "jelly_tower",
+  "style": "hero",
+  "zh": "疊疊史萊姆",
+  "en": "Jelly Tower",
+  "about": [
+   "三兄弟疊在一起，誰也不肯在最下面。",
+   "Three brothers stacked up; none wants to be at the bottom."
+  ],
+  "face": "f",
+  "family": "slime",
+  "element": "earth"
+ },
+ {
+  "id": "cinder_drakelet",
+  "style": "hero",
+  "zh": "小火龍",
+  "en": "Cinder Drakelet",
+  "about": [
+   "還不會控制火，常常把自己的尾巴燒到。",
+   "It cannot control its fire yet and often singes its own tail."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "fire"
+ },
+ {
+  "id": "tide_serpentling",
+  "style": "hero",
+  "zh": "小水龍",
+  "en": "Tide Serpentling",
+  "about": [
+   "在浪裡游來游去，像一條會笑的緞帶。",
+   "It swims through the waves like a smiling ribbon."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "water"
+ },
+ {
+  "id": "grove_drake",
+  "style": "hero",
+  "zh": "森林龍",
+  "en": "Grove Drake",
+  "about": [
+   "睡著的時候常被誤認成小山丘。",
+   "Asleep, it is often mistaken for a hill."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "wood"
+ },
+ {
+  "id": "boulder_drake",
+  "style": "hero",
+  "zh": "岩石龍",
+  "en": "Boulder Drake",
+  "about": [
+   "頭很硬，最愛用頭撞石頭。",
+   "Hard-headed: it loves headbutting boulders."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "earth"
+ },
+ {
+  "id": "steelwing",
+  "style": "hero",
+  "zh": "鋼翼龍",
+  "en": "Steelwing",
+  "about": [
+   "翅膀像刀一樣利，飛過會留下刮痕。",
+   "Its wings are sharp as blades."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "metal"
+ },
+ {
+  "id": "gale_wyrm",
+  "style": "hero",
+  "zh": "風龍",
+  "en": "Gale Wyrm",
+  "about": [
+   "牠一飛過，天上的雲就散了。",
+   "When it flies by, the clouds scatter."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "wind"
+ },
+ {
+  "id": "blaze_wyvern",
+  "style": "hero",
+  "zh": "爆炎飛龍",
+  "en": "Blaze Wyvern",
+  "about": [
+   "越生氣，翅膀上的火就越大。",
+   "The angrier it gets, the bigger the fire on its wings."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "fire"
+ },
+ {
+  "id": "frost_drake",
+  "style": "hero",
+  "zh": "冰霜龍",
+  "en": "Frost Drake",
+  "about": [
+   "吐一口氣，湖面就結冰。",
+   "One breath and the lake freezes over."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "water"
+ },
+ {
+  "id": "dune_lizard",
+  "style": "hero",
+  "zh": "沙漠蜥龍",
+  "en": "Dune Lizard",
+  "about": [
+   "受到驚嚇時會張開頸上的大圓扇。",
+   "Startled, it spreads its great neck frill."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "earth"
+ },
+ {
+  "id": "goldscale",
+  "style": "hero",
+  "zh": "金鱗龍",
+  "en": "Goldscale",
+  "about": [
+   "守著一顆珍珠，誰也不給看。",
+   "It guards a pearl and shows it to no one."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "metal"
+ },
+ {
+  "id": "thornwyrm",
+  "style": "hero",
+  "zh": "毒藤龍",
+  "en": "Thornwyrm",
+  "about": [
+   "藤上的花很香，但千萬別聞。",
+   "Its flowers smell sweet. Do not sniff them."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "wood"
+ },
+ {
+  "id": "stormhorn",
+  "style": "hero",
+  "zh": "雷角龍",
+  "en": "Stormhorn",
+  "about": [
+   "雷雨夜裡最有精神。",
+   "Liveliest on stormy nights."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "wind"
+ },
+ {
+  "id": "twinhead_drake",
+  "style": "hero",
+  "zh": "雙頭龍",
+  "en": "Twinhead Drake",
+  "about": [
+   "兩個頭從來沒有意見一致過。",
+   "Its two heads have never once agreed."
+  ],
+  "face": "f",
+  "family": "dragon",
+  "element": "fire"
+ },
+ {
+  "id": "sway_bloom",
+  "style": "hero",
+  "zh": "搖搖花",
+  "en": "Sway Bloom",
+  "about": [
+   "跟著音樂搖擺，誰都忍不住看牠。",
+   "It sways to music no one else hears."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "wood"
+ },
+ {
+  "id": "snapjaw",
+  "style": "hero",
+  "zh": "大嘴草",
+  "en": "Snapjaw",
+  "about": [
+   "什麼都想咬一口。",
+   "It wants a bite of everything."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "wood"
+ },
+ {
+  "id": "glowcap",
+  "style": "hero",
+  "zh": "螢光菇",
+  "en": "Glowcap",
+  "about": [
+   "夜裡會發光，旅人靠牠找路。",
+   "It glows at night, and travellers find their way by it."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "earth"
+ },
+ {
+  "id": "reed_sprite",
+  "style": "hero",
+  "zh": "蓮葉精",
+  "en": "Reed Sprite",
+  "about": [
+   "住在荷花池，下雨天最開心。",
+   "It lives in lotus ponds and loves the rain."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "water"
+ },
+ {
+  "id": "flame_lily",
+  "style": "hero",
+  "zh": "火焰百合",
+  "en": "Flame Lily",
+  "about": [
+   "花瓣是火做的，摘不得。",
+   "Its petals are made of fire; do not pick it."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "fire"
+ },
+ {
+  "id": "dandelion_puff",
+  "style": "hero",
+  "zh": "蒲公英精",
+  "en": "Dandelion Puff",
+  "about": [
+   "風一吹，就有好多小小的牠飛走。",
+   "Every gust carries away tiny copies of it."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "wind"
+ },
+ {
+  "id": "iron_cactus",
+  "style": "hero",
+  "zh": "鐵刺仙人掌",
+  "en": "Iron Cactus",
+  "about": [
+   "刺是鐵做的，抱不得。",
+   "Its spines are iron. Do not hug it."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "metal"
+ },
+ {
+  "id": "rock_sapling",
+  "style": "hero",
+  "zh": "石中樹",
+  "en": "Rock Sapling",
+  "about": [
+   "從石頭裡長出來，硬脾氣一個。",
+   "It grew out of a stone and is just as stubborn."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "earth"
+ },
+ {
+  "id": "gourd_head",
+  "style": "hero",
+  "zh": "葫蘆頭",
+  "en": "Gourd Head",
+  "about": [
+   "肚子裡裝著不知道什麼東西。",
+   "No one knows what it keeps inside."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "wood"
+ },
+ {
+  "id": "coral_imp",
+  "style": "hero",
+  "zh": "珊瑚精",
+  "en": "Coral Imp",
+  "about": [
+   "頭上的海葵會偷偷吃小魚。",
+   "The anemone on its head snacks on little fish."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "water"
+ },
+ {
+  "id": "pepper_fiend",
+  "style": "hero",
+  "zh": "辣椒怪",
+  "en": "Pepper Fiend",
+  "about": [
+   "一開口就噴火，連自己都會辣到哭。",
+   "It breathes fire so hot it makes itself cry."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "fire"
+ },
+ {
+  "id": "leaf_whirl",
+  "style": "hero",
+  "zh": "落葉精",
+  "en": "Leaf Whirl",
+  "about": [
+   "秋天才會出現，冬天就散了。",
+   "It appears in autumn and scatters with the winter."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "wind"
+ },
+ {
+  "id": "iron_pinecone",
+  "style": "hero",
+  "zh": "鐵松果",
+  "en": "Iron Pinecone",
+  "about": [
+   "從樹上掉下來會砸出一個坑。",
+   "When it falls from a tree it leaves a crater."
+  ],
+  "face": "f",
+  "family": "nature",
+  "element": "metal"
+ },
+ {
+  "id": "ember_fox",
+  "style": "hero",
+  "zh": "火尾狐",
+  "en": "Ember Fox",
+  "about": [
+   "尾巴一甩，草地就著火。",
+   "One flick of its tail sets the grass alight."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "fire"
+ },
+ {
+  "id": "otter_brute",
+  "style": "hero",
+  "zh": "貝殼水獺",
+  "en": "Shell Otter",
+  "about": [
+   "貝殼盾牌是牠最寶貝的東西。",
+   "Its shell shield is its greatest treasure."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "water"
+ },
+ {
+  "id": "moss_bear",
+  "style": "hero",
+  "zh": "苔熊",
+  "en": "Moss Bear",
+  "about": [
+   "冬眠太久，背上長出了森林。",
+   "It hibernated so long a forest grew on its back."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "wood"
+ },
+ {
+  "id": "rock_pangolin",
+  "style": "hero",
+  "zh": "岩甲穿山獸",
+  "en": "Rock Pangolin",
+  "about": [
+   "捲成一團就像一顆大石頭。",
+   "Curled up, it looks just like a boulder."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "earth"
+ },
+ {
+  "id": "steelhorn",
+  "style": "hero",
+  "zh": "鋼角犀",
+  "en": "Steelhorn",
+  "about": [
+   "衝起來誰也擋不住。",
+   "Nothing stops it once it charges."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "metal"
+ },
+ {
+  "id": "gale_weasel",
+  "style": "hero",
+  "zh": "鐮鼬",
+  "en": "Gale Weasel",
+  "about": [
+   "跑得比風還快，只留下一道刮痕。",
+   "Faster than the wind; all you see is the scratch it leaves."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "wind"
+ },
+ {
+  "id": "lava_boar",
+  "style": "hero",
+  "zh": "熔岩豬",
+  "en": "Lava Boar",
+  "about": [
+   "鼻子噴出來的是煙。",
+   "What comes out of its nose is smoke."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "fire"
+ },
+ {
+  "id": "frost_wolf",
+  "style": "hero",
+  "zh": "冰原狼",
+  "en": "Frost Wolf",
+  "about": [
+   "月圓時在雪原上長嚎。",
+   "It howls across the snowfields at full moon."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "water"
+ },
+ {
+  "id": "horned_hare",
+  "style": "hero",
+  "zh": "獨角兔",
+  "en": "Horned Hare",
+  "about": [
+   "看起來可愛，角可是很尖的。",
+   "Cute, but that horn is sharp."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "earth"
+ },
+ {
+  "id": "bladeclaw",
+  "style": "hero",
+  "zh": "刀爪豹",
+  "en": "Bladeclaw",
+  "about": [
+   "爪子是鋼做的，走路會發出喀喀聲。",
+   "Its steel claws click as it walks."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "metal"
+ },
+ {
+  "id": "leaf_monkey",
+  "style": "hero",
+  "zh": "葉猴",
+  "en": "Leaf Monkey",
+  "about": [
+   "最愛偷旅人的便當。",
+   "It loves stealing travellers' lunches."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "wood"
+ },
+ {
+  "id": "thunder_hawk",
+  "style": "hero",
+  "zh": "雷鷹",
+  "en": "Thunder Hawk",
+  "about": [
+   "叫一聲就打一道雷。",
+   "Every screech brings a thunderclap."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "wind"
+ },
+ {
+  "id": "burrow_mole",
+  "style": "hero",
+  "zh": "鑽地鼴",
+  "en": "Burrow Mole",
+  "about": [
+   "地底下的路牠最熟。",
+   "No one knows the tunnels better."
+  ],
+  "face": "f",
+  "family": "beast",
+  "element": "earth"
+ },
+ {
+  "id": "lantern_imp",
+  "style": "hero",
+  "zh": "燈籠怪",
+  "en": "Lantern Imp",
+  "about": [
+   "夜市收攤後會自己飄走。",
+   "When the night market closes, it floats off on its own."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "fire"
+ },
+ {
+  "id": "teapot_gremlin",
+  "style": "hero",
+  "zh": "茶壺怪",
+  "en": "Teapot Gremlin",
+  "about": [
+   "倒出來的茶是什麼味道，要看牠心情。",
+   "What its tea tastes like depends on its mood."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "water"
+ },
+ {
+  "id": "puppet_soldier",
+  "style": "hero",
+  "zh": "木偶兵",
+  "en": "Puppet Soldier",
+  "about": [
+   "線斷了也照樣行軍。",
+   "It keeps marching even with its strings cut."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "wood"
+ },
+ {
+  "id": "clay_jar",
+  "style": "hero",
+  "zh": "陶罐怪",
+  "en": "Clay Jar",
+  "about": [
+   "裂縫裡會掉出零錢。",
+   "Loose change falls out of its cracks."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "earth"
+ },
+ {
+  "id": "pot_knight",
+  "style": "hero",
+  "zh": "鍋盔騎士",
+  "en": "Pot Knight",
+  "about": [
+   "用鍋子當頭盔，用湯匙當劍。",
+   "A pot for a helmet, a ladle for a sword."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "metal"
+ },
+ {
+  "id": "kite_phantom",
+  "style": "hero",
+  "zh": "紙鳶怪",
+  "en": "Kite Phantom",
+  "about": [
+   "斷了線的風箏，變成了怪物。",
+   "A kite whose string broke and became a monster."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "wind"
+ },
+ {
+  "id": "bell_golem",
+  "style": "hero",
+  "zh": "銅鐘怪",
+  "en": "Bell Golem",
+  "about": [
+   "一走路就噹噹響，偷襲從來沒成功過。",
+   "It clangs with every step; its ambushes never work."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "metal"
+ },
+ {
+  "id": "candle_fiend",
+  "style": "hero",
+  "zh": "蠟燭怪",
+  "en": "Candle Fiend",
+  "about": [
+   "越生氣燒得越快，越快就越矮。",
+   "The angrier it gets, the faster it burns and the shorter it grows."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "fire"
+ },
+ {
+  "id": "umbrella_hopper",
+  "style": "hero",
+  "zh": "傘妖",
+  "en": "Umbrella Hopper",
+  "about": [
+   "只有一條腿，下雨天跳得最高。",
+   "It has one leg and hops highest in the rain."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "water"
+ },
+ {
+  "id": "dice_golem",
+  "style": "hero",
+  "zh": "骰子怪",
+  "en": "Dice Golem",
+  "about": [
+   "擲出幾點，就打幾下。",
+   "It strikes as many times as it rolls."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "earth"
+ },
+ {
+  "id": "grimoire_mimic",
+  "style": "hero",
+  "zh": "咬書怪",
+  "en": "Grimoire Mimic",
+  "about": [
+   "翻開它之前，先數數手指。",
+   "Count your fingers before you open it."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "wood"
+ },
+ {
+  "id": "wind_chime",
+  "style": "hero",
+  "zh": "風鈴怪",
+  "en": "Wind Chime",
+  "about": [
+   "叮叮噹噹地唱歌，聽了會想睡。",
+   "Its tinkling song makes you sleepy."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "wind"
+ },
+ {
+  "id": "key_sprite",
+  "style": "hero",
+  "zh": "鑰匙精",
+  "en": "Key Sprite",
+  "about": [
+   "沒有牠打不開的門。",
+   "There is no door it cannot open."
+  ],
+  "face": "f",
+  "family": "object",
+  "element": "metal"
+ },
+ {
+  "id": "cinder_imp",
+  "style": "hero",
+  "zh": "小火魔",
+  "en": "Cinder Imp",
+  "about": [
+   "最愛惡作劇，常把人的鬍子燒掉。",
+   "A prankster that loves singeing beards."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "fire"
+ },
+ {
+  "id": "murk_imp",
+  "style": "hero",
+  "zh": "水魔",
+  "en": "Murk Imp",
+  "about": [
+   "躲在井裡，等人來打水。",
+   "It hides in wells, waiting for someone to draw water."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "water"
+ },
+ {
+  "id": "thorn_imp",
+  "style": "hero",
+  "zh": "荊棘魔",
+  "en": "Thorn Imp",
+  "about": [
+   "藤鞭一甩，就把人纏住。",
+   "One crack of its vine whip and you are tangled."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "wood"
+ },
+ {
+  "id": "gargoyle",
+  "style": "hero",
+  "zh": "石像鬼",
+  "en": "Gargoyle",
+  "about": [
+   "白天是雕像，晚上才會動。",
+   "A statue by day; it moves only at night."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "earth"
+ },
+ {
+  "id": "iron_fiend",
+  "style": "hero",
+  "zh": "鐵魔兵",
+  "en": "Iron Fiend",
+  "about": [
+   "魔王軍裡最守規矩的小兵。",
+   "The most obedient soldier in the demon lord's army."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "metal"
+ },
+ {
+  "id": "gust_devil",
+  "style": "hero",
+  "zh": "旋風魔",
+  "en": "Gust Devil",
+  "about": [
+   "坐在旋風上到處亂跑。",
+   "It rides a whirlwind everywhere."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "wind"
+ },
+ {
+  "id": "blaze_ogre",
+  "style": "hero",
+  "zh": "炎鬼",
+  "en": "Blaze Ogre",
+  "about": [
+   "力氣很大，腦袋很小。",
+   "Great strength, small brain."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "fire"
+ },
+ {
+  "id": "snow_demon",
+  "style": "hero",
+  "zh": "雪魔",
+  "en": "Snow Demon",
+  "about": [
+   "雪地裡看不見牠，只看得見牙齒。",
+   "In the snow you can see only its teeth."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "water"
+ },
+ {
+  "id": "sand_djinn",
+  "style": "hero",
+  "zh": "沙魔神",
+  "en": "Sand Djinn",
+  "about": [
+   "從壺裡出來，但不會實現願望。",
+   "It comes out of a pot, but grants no wishes."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "earth"
+ },
+ {
+  "id": "dream_imp",
+  "style": "hero",
+  "zh": "夢魔",
+  "en": "Dream Imp",
+  "about": [
+   "在你睡著時偷走好夢。",
+   "It steals good dreams while you sleep."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "wind"
+ },
+ {
+  "id": "chain_wraith",
+  "style": "hero",
+  "zh": "鎖鏈魔",
+  "en": "Chain Wraith",
+  "about": [
+   "身上的鎖鏈是牠的武器，也是牠的牢籠。",
+   "Its chains are its weapon and its prison."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "metal"
+ },
+ {
+  "id": "spider_demon",
+  "style": "hero",
+  "zh": "蛛魔",
+  "en": "Spider Demon",
+  "about": [
+   "在森林深處織網等獵物。",
+   "It weaves webs deep in the forest and waits."
+  ],
+  "face": "f",
+  "family": "demon",
+  "element": "wood"
+ },
+ {
+  "id": "will_wisp",
+  "style": "hero",
+  "zh": "鬼火",
+  "en": "Will-o-Wisp",
+  "about": [
+   "跟著它走，就會迷路。",
+   "Follow it and you will lose your way."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "fire"
+ },
+ {
+  "id": "drowned_ghoul",
+  "style": "hero",
+  "zh": "水鬼",
+  "en": "Drowned Ghoul",
+  "about": [
+   "從河底爬上來找回家的路。",
+   "It climbs out of the river looking for the way home."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "water"
+ },
+ {
+  "id": "rot_stump",
+  "style": "hero",
+  "zh": "腐木屍",
+  "en": "Rot Stump",
+  "about": [
+   "枯死的樹，又自己站了起來。",
+   "A dead tree that stood back up."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "wood"
+ },
+ {
+  "id": "hopping_corpse",
+  "style": "hero",
+  "zh": "殭屍",
+  "en": "Hopping Corpse",
+  "about": [
+   "一跳一跳地走，怕的是糯米和雞鳴。",
+   "It hops along, and fears sticky rice and the rooster."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "earth"
+ },
+ {
+  "id": "bone_knight",
+  "style": "hero",
+  "zh": "骷髏騎士",
+  "en": "Bone Knight",
+  "about": [
+   "忘了自己在守護什麼，但還在守。",
+   "It forgot what it guards but guards it still."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "metal"
+ },
+ {
+  "id": "wailing_ghost",
+  "style": "hero",
+  "zh": "哭哭鬼",
+  "en": "Wailing Ghost",
+  "about": [
+   "哭聲隨風飄得很遠。",
+   "Its wail carries far on the wind."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "wind"
+ },
+ {
+  "id": "skull_flame",
+  "style": "hero",
+  "zh": "火焰骷髏",
+  "en": "Skull Flame",
+  "about": [
+   "笑聲比火還燙。",
+   "Its laughter is hotter than its fire."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "fire"
+ },
+ {
+  "id": "frost_mummy",
+  "style": "hero",
+  "zh": "冰屍",
+  "en": "Frost Mummy",
+  "about": [
+   "在冰窟裡睡了一千年。",
+   "It slept a thousand years in an ice cave."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "water"
+ },
+ {
+  "id": "sand_mummy",
+  "style": "hero",
+  "zh": "沙木乃伊",
+  "en": "Sand Mummy",
+  "about": [
+   "走一步，掉一把沙。",
+   "Every step spills a handful of sand."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "earth"
+ },
+ {
+  "id": "ghost_bat",
+  "style": "hero",
+  "zh": "幽靈蝙蝠",
+  "en": "Ghost Bat",
+  "about": [
+   "穿牆而過，不留影子。",
+   "It flies through walls and casts no shadow."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "wind"
+ },
+ {
+  "id": "haunted_armor",
+  "style": "hero",
+  "zh": "幽靈鎧甲",
+  "en": "Haunted Armor",
+  "about": [
+   "盔甲裡面空空的，只有一團鬼火。",
+   "Nothing inside but a ghost flame."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "metal"
+ },
+ {
+  "id": "scarecrow_zombie",
+  "style": "hero",
+  "zh": "稻草殭屍",
+  "en": "Scarecrow Zombie",
+  "about": [
+   "連烏鴉都不怕牠了。",
+   "Even the crows are no longer afraid of it."
+  ],
+  "face": "f",
+  "family": "undead",
+  "element": "wood"
+ },
+ {
+  "id": "infernal_lord",
+  "style": "hero",
+  "zh": "炎獄魔王",
+  "en": "Infernal Lord",
+  "about": [
+   "燒盡一切的魔王。",
+   "The demon lord who burns everything."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "fire"
+ },
+ {
+  "id": "abyss_king",
+  "style": "hero",
+  "zh": "深海魔王",
+  "en": "Abyss King",
+  "about": [
+   "從海底王座統治七片海。",
+   "He rules seven seas from a throne on the sea floor."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "water"
+ },
+ {
+  "id": "verdant_tyrant",
+  "style": "hero",
+  "zh": "森羅魔王",
+  "en": "Verdant Tyrant",
+  "about": [
+   "整座森林都是牠的身體。",
+   "The whole forest is its body."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "wood"
+ },
+ {
+  "id": "mountain_lord",
+  "style": "hero",
+  "zh": "岩山魔王",
+  "en": "Mountain Lord",
+  "about": [
+   "一座會走路的山。",
+   "A mountain that walks."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "earth"
+ },
+ {
+  "id": "iron_emperor",
+  "style": "hero",
+  "zh": "機械魔王",
+  "en": "Iron Emperor",
+  "about": [
+   "用齒輪與蒸汽打造的王。",
+   "A king built of gears and steam."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "metal"
+ },
+ {
+  "id": "tempest_sovereign",
+  "style": "hero",
+  "zh": "天嵐魔王",
+  "en": "Tempest Sovereign",
+  "about": [
+   "一揮手，天就變色。",
+   "One wave of its hand and the sky darkens."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "wind"
+ },
+ {
+  "id": "dragon_overlord",
+  "style": "hero",
+  "zh": "龍魔王",
+  "en": "Dragon Overlord",
+  "about": [
+   "龍族之中最強的王。",
+   "The mightiest king of all dragons."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "fire"
+ },
+ {
+  "id": "frost_empress",
+  "style": "hero",
+  "zh": "冰霜女王",
+  "en": "Frost Empress",
+  "about": [
+   "她看一眼，心就結冰。",
+   "One look from her freezes your heart."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "water"
+ },
+ {
+  "id": "bone_tyrant",
+  "style": "hero",
+  "zh": "骸骨魔王",
+  "en": "Bone Tyrant",
+  "about": [
+   "號令所有死去的軍隊。",
+   "It commands every army that ever fell."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "earth"
+ },
+ {
+  "id": "phantom_lord",
+  "style": "hero",
+  "zh": "幻影魔王",
+  "en": "Phantom Lord",
+  "about": [
+   "沒有人見過面具下的臉。",
+   "No one has seen the face beneath the mask."
+  ],
+  "face": "f",
+  "family": "lord",
+  "element": "wind"
+ }
+]

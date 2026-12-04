@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>五行靈獸錄 · Wuxing Tamer</title>
+<meta name="description" content="A monster-taming RPG in 3D: tame, raise and fuse 120 original monsters across six element regions. 收服、培育、合成一百二十隻靈獸的 3D 冒險。">
+<meta property="og:title" content="五行靈獸錄 · Wuxing Tamer">
+<meta property="og:image" content="thumb.jpg">
+<meta name="theme-color" content="#2b2240">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23f2c25a' stroke='%23141414' stroke-width='5'/%3E%3Ctext x='32' y='44' font-size='32' text-anchor='middle' font-weight='bold' fill='%23c0281c'%3E靈%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hudtl">
+    <div class="hudcard">
+      <b id="hudName"></b>
+      <span class="money">◆ <span id="hudMoney">0</span></span>
+    </div>
+    <div id="hudShards" class="shards"></div>
+    <div id="hudParty" class="hparty"></div>
+  </div>
+  <div class="hudtr">
+    <canvas id="mini" width="160" height="160"></canvas>
+    <div id="hudRegion"></div>
+    <div class="hudbtns">
+      <button id="partyBtn" class="round" aria-label="party">隊</button>
+      <button id="bookBtn" class="round" aria-label="book">鑑</button>
+      <button id="menuBtn" class="round" aria-label="menu">☰</button>
+    </div>
+  </div>
+  <div id="banner"></div>
+  <button id="actBtn"></button>
+  <div id="stick"><div id="knob"></div></div>
+</div>
+
+<div id="battle" class="hidden">
+  <div id="bFoes" class="cards foes"></div>
+  <div class="btools">
+    <button id="bHelp" class="round" aria-label="help">?</button>
+    <button id="bFast" class="pill">⏩</button>
+    <button id="bAuto" class="pill">AUTO</button>
+  </div>
+  <div id="bMsg"></div>
+  <div id="bFloat"></div>
+  <div id="bMarker">▼</div>
+  <div id="bBottom">
+    <div id="bAllies" class="cards"></div>
+    <div id="bCmd"></div>
+  </div>
+</div>
+
+<div id="title" class="hidden"></div>
+<div id="ui"></div>
+<div id="toast"></div>
+<div id="loading">五行靈獸錄 · Wuxing Tamer<br><small>載入中… Loading…</small></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

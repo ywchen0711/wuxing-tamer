@@ -1,0 +1,6 @@
+{
+  "name": "wuxing-tamer",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node tools/test_rules.mjs" }
+}
